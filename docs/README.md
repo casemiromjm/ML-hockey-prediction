@@ -10,4 +10,4 @@ typst compile slides.typ
 
 Then you can just open the ```slides.pdf```.
 
-In case you don't have typst locally, you can try to use an online compiler, like [this one](https://typst.pages.dev/).
+In case you don't have typst locally (and don't want to have it), you can try to use an online compiler, like [this one](https://typst.pages.dev/).

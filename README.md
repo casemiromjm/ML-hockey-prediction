@@ -24,6 +24,10 @@ source .venv/bin/activate
 python3 main.py
 ```
 
+ ## Libraries
+   numpy, pandas, matplotlib, seaborn, scikit-learn (same stack as the course labs), ipykernel 
+
+
 ## Dates
 - W2 & W3 (05/10): Business Understading & Data Understanding
 - W4: Data Preparation (next class)

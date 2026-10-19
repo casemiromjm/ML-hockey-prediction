@@ -17,7 +17,7 @@ Notebook 1 has tips on how to do that:
 - Describe the data
 - etc (I can't remeber the rest now :) )
 
-We only have to that to data we actually use, there is no point in describing all tables.
+We only have to do that to data we actually use, there is no point in describing all tables.
 
 # Skeleton to help with CRISP-MD structure: (Claude)
 

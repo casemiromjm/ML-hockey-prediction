@@ -1,38 +1,117 @@
-# Notes about the project
-
-This documents all the decision made in the project, so that by the end with all that stuff for presentation/evaluation.
-
-There is no need for an interactive interface, we can use only the CLI. For the submission the most important thing is the slides.
-
-## Business Understanding
-
-The final objective is to predict in the NHL league, not the other leagues. However, the other league's data can be useful for training/testing. The only problem is that the older leagues may have different formats and it bias (?) our model.
-
-For assignment `a`, the main focus is the _conference_ standings. The _league_ standing is just an a aggregation of the _conference_ results. The _division_
-
-## Data Understanding
-
-Notebook 1 has tips on how to do that:
-
-- Describe the data
-- etc (I can't remeber the rest now :) )
-
-We only have to that to data we actually use, there is no point in describing all tables.
-
 # Skeleton to help with CRISP-MD structure: (Claude)
 
 ## 1. Business Understanding
 
 ### 1.1 Determine business objectives
+
 #### Background
+In the NHL, each season has two phases. In the **regular season** (82 games per team) teams earn
+points: 2 per win, 1 per tie or overtime/shootout loss. The top 8 teams of each conference then
+play the **playoffs**. The league has 30 teams in 2 conferences (Eastern and Western), each with
+3 divisions. Division winners take the top 3 seeds of their conference, but qualification
+depends on points.
+
+Teams sometimes replace their head coach **during** the season, usually after a bad start. This
+happens to about 5 teams per season.
+
+We have historical data (1909–2009) about teams, players, goalies, coaches, awards and playoffs.
+All predictions are made **the day before the first game of a new season**, for that season.
+
+#### Client
+The **front office (general manager and management) of an NHL team**. Before the season starts,
+the front office has to set goals for the season, decide on roster and budget investments, and
+prepare for possible changes in the coaching staff, both in its own team and in the league.
+
 #### Business objectives
+- **BO1 – Season outlook:** know in advance the expected final standings of every team in the
+  conference, and therefore which teams will reach the playoffs. This supports decisions on the
+  roster and budget and helps set realistic goals for the season.
+- **BO2 – Coaching changes:** know in advance which teams are likely to replace their head coach
+  during the season. This lets the front office prepare a succession plan if its own team is
+  at risk and anticipate which coaches and staff may become available in the market.
+- **BO3:** task (c), to be announced by the lecturers.
+
 #### Business success criteria
+- **BO1:** the predicted standings are clearly better than the simple rule a manager would use
+  without a model ("each team finishes where it finished last season"), and most playoff teams
+  are identified correctly.
+- **BO2:** most of the coaching changes that happen are flagged before the season, and the list
+  of flagged teams is short enough to act on. **Missing a change that happens is worse than a
+  false alarm.** A false alarm only costs some preparation; a missed change leaves the front
+  office without a plan.
+
 
 ### 1.2 Assess situation
+
+#### Requirements gathering with the client
+The lecturer acted as the client. Questions sent by email and answers received (Oct 2026):
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Is the ranking by division, conference or league? | Predict the final **conference** ranking (the league ranking follows from it); use divisions to determine playoff qualification |
+| 2 | Is the target test season a new season? | Yes. Temporal split: as many seasons as possible for training, a few for validation, at most 1 for test |
+| 3 | Do we know the rosters the day before the season? | Yes |
+| 4 | What counts as a coaching change? | Changes **during** the season; changes between seasons are a bonus if possible |
+| 5 | Who is the user of the predictions? | Defining a client helps, but it can be generic → we chose a team's front office (1.1) |
+| 6 | What is the business motivation? | Left to the group → see 1.1 |
+| 7 | Which error is worse in (b)? | Left to the group; the lecturer suggested that missing a change is worse than a false alarm |
+| 8 | Are our metrics and baselines adequate? | Rank correlation is a good choice; the baseline for (b) is too broad and should be more restrictive |
+
 #### Inventory of resources
-#### Requirements, assumptions and constraints
+- **Data:** 22 CSV tables (1909–2009), several leagues (NHL, WHA, NHA, PCHA, WCHL). Main tables:
+  `Teams`, `Coaches`, `Scoring`, `Goalies`, `Master`, `AwardsPlayers`, `AwardsCoaches`,
+  `TeamsPost`, `SeriesPost`, `TeamsHalf`, `TeamSplits`.
+- **Software:** Python (uv), pandas, numpy, matplotlib, seaborn, scikit-learn; Typst (slides);
+  GitHub + GitHub Projects.
+- **Knowledge:** course slides, labs and books (Moreira et al.; Aggarwal).
+- **Time:** 8 weeks (12/10 – 04/12/2026).
+
+#### Requirements
+- (a) Predict the final regular season **conference ranking** of every team and derive playoff
+  qualification (top 8 per conference); (b) predict the set of teams that will change head coach
+  **during** the season; (c) TBA.
+- Only information available the day before the first game of the season may be used.
+- Temporal train / validation / test split; the target test season is a new season.
+- Deliverable: a presentation that also serves as the report (15 min, ≤ 40 slides including
+  annexes), plus code and data to reproduce the results, on Moodle by **06/12/2026 22:36**
+  (internal deadline 04/12).
+- Generative AI is allowed in the project, **with a mandatory usage declaration**.
+
+#### Assumptions
+- The day before the season, the **roster** and **opening-day coach** of every team are known;
+  their statistics for the new season are not.
+- The target season has the same structure as 2009–10 (30 teams, 2 conferences, 6 divisions,
+  82 games, top 8 per conference qualify).
+
+#### Constraints
+- **No data leakage:** features for season *t* only use seasons ≤ *t−1*, plus the roster and
+  opening coach of season *t*.
+- **Data scope (initial, to be confirmed in Data Understanding):**
+  - (a) NHL seasons **from 1995**: 14 seasons, 403 team-seasons. The league structure (26–30 teams,
+    EC/WC conferences, 82 games) is close to the target season, and the ranking depends on it.
+  - (b) NHL seasons **from 1979**: 30 seasons, 753 team-seasons, 147 coaching changes. The
+    reasons for firing a coach do not depend much on league structure, and using 1995+ would leave
+    only 76 positive cases.
+- Small dataset and imbalanced target in (b) (≈ 20% positives).
+
 #### Risks and contingencies
+| Risk | Contingency |
+|---|---|
+| League structure changed over time (expansions, conference names, shootouts from 2005) | Restrict the data scope (above); use per-game / percentage metrics |
+| 2004–05 lockout (no season); 1994–95 had only 48 games | "Previous season" = previous **available** season; normalise per game |
+| Relocated teams change `tmID` (QUE→COL, WIN→PHO, HAR→CAR, ANA→AND) | Follow teams over time with `franchID` |
+| Overfitting (small data) | Simple / regularised models, temporal cross-validation, baselines |
+| Few positive cases in (b) | Class weights, resampling on training data only, threshold tuning |
+| Test season data late or in a different format | Pipeline parametrised by season; use 2009 as internal test |
+| Task (c) unknown | Modular pipeline; time reserved in week 7 |
+
 #### Terminology
+- **Regular season / playoffs:** the 82-game phase vs. the elimination phase.
+- **Conference / division:** groups of 15 / 5 teams (since 2000).
+- **Points (Pts):** 2 per win, 1 per tie or overtime/shootout loss.
+- **Stint:** order of a coach within a team in a season; `stint > 1` = mid-season change.
+- **Franchise (`franchID`) vs. team (`tmID`):** a franchise keeps its id when it relocates.
+- **Coaching change:** a team has more than one head coach during the regular season.
 
 ### 1.3 Determine data mining goals
 #### Data mining goals

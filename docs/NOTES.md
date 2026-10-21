@@ -19,7 +19,7 @@ Notebook 1 has tips on how to do that:
 
 We only have to do that to data we actually use, there is no point in describing all tables.
 
-# Skeleton to help with CRISP-MD structure: (Claude)
+# Skeleton to help with CRISP-MD structure: 
 
 ## 1. Business Understanding
 
@@ -135,8 +135,36 @@ The lecturer acted as the client. Questions sent by email and answers received (
 - **Coaching change:** a team has more than one head coach during the regular season.
 
 ### 1.3 Determine data mining goals
+
 #### Data mining goals
+- **DMG1 (from BO1) – regression + ranking.** For every team in the target season, predict its
+  regular season **points percentage** (Pts / (2 × games)) using only information available the
+  day before the season: previous seasons' team statistics, previous-season statistics of the
+  players in the known roster, and the history of the opening-day coach. Rank the teams **within
+  each conference** by the predicted value to get the predicted conference ranking. The top 8 of
+  each conference are the predicted playoff teams.
+  *Why points instead of rank:* points carry more information (the distance between teams) and
+  ranking them afterwards guarantees a valid ranking with no ties.
+- **DMG2 (from BO2) – binary classification.** For every team in the target season, predict
+  whether it will have more than one head coach during the regular season (target:
+  `max(stint) > 1` in `Coaches`). The model outputs a probability; the predicted set is the teams
+  above a threshold tuned on the validation seasons.
+
 #### Data mining success criteria
+- **DMG1:** main metric is the **Spearman rank correlation** between predicted and real conference
+  rankings (averaged per conference and season). We also report the mean absolute error in
+  positions and the playoff qualification accuracy.
+  Baseline: "each team finishes where it finished last season" (seasons 1996–2009): Spearman 0.50,
+  MAE 3.1 positions, playoff accuracy 68%.
+- **DMG2:** main metric is **F2** of the positive class ("changes coach"), which weighs recall more
+  than precision, because missing a change is worse than a false alarm (BO2). We also report
+  recall, precision, F1 and PR-AUC. Accuracy is not used, because the classes are imbalanced (19%
+  positives): always predicting "no change" would give 81% accuracy.
+  Baseline: "the 3 worst teams of each conference last season change coach" (seasons 1980–2009):
+  precision 0.25, recall 0.29, F1 0.27, F2 0.28. Random guessing: F1 0.20.
+- **Success** = beating the baseline on the validation and test seasons, with the difference
+  checked by a statistical test.
+
 
 ### 1.4 Produce project plan
 #### Project plan

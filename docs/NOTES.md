@@ -167,8 +167,31 @@ The lecturer acted as the client. Questions sent by email and answers received (
 
 
 ### 1.4 Produce project plan
+
 #### Project plan
+Methodology: **CRISP-DM**. The phases are iterative: decisions taken in one phase are checked and, if needed, revised in later phases. Tasks, owners and deadlines are
+tracked in the GitHub Project; decisions are logged in this file.
+
+| Week | Dates | Phase | Main deliverables |
+|---|---|---|---|
+| W1–W2 | 12/10 – 23/10 | Business Understanding | Objectives, requirements (email Q&A), data mining goals and baselines|
+| W2 | 19/10 – 23/10 | Data Understanding | Description of the selected tables, EDA, data quality report |
+| W3 | 26/10 – 30/10 | Data Preparation | Integration of tables (SQLite), missing values, outliers |
+| W4 | 02/11 – 06/11 | Data Preparation | Feature engineering (previous seasons, roster, coach history), temporal splits |
+| W5 | 09/11 – 13/11 | Modeling | (a) conference ranking |
+| W6 | 16/11 – 20/11 | Modeling | (b) coaching change |
+| W7 | 23/11 – 27/11 | Evaluation | Task (c), model comparison, statistical tests, interpretation |
+| W8 | 30/11 – 04/12 | Deployment | Final predictions, slides, reproducibility check, submission (Moodle deadline 06/12) |
+
+
 #### Initial assessment of tools and techniques
+- **Tools:** Python (pandas, numpy, scikit-learn, scipy, matplotlib, seaborn); Jupyter notebooks for
+  analysis; GitHub and GitHub Projects for version control and project management.
+- **Candidate algorithms** (course chapters 8–11):
+  - (a) regression: linear regression, ridge/lasso, k-NN, regression/model trees, SVM,
+    random forest, boosting.
+  - (b) classification: logistic regression, k-NN, Naive Bayes, decision tree, SVM,
+    random forest, AdaBoost.
 
 
 ## 2. Data Understanding

@@ -23,8 +23,7 @@ def main():
                 print("Exiting...")
                 break
             case 1:
-                teams = qp.load_data()
-                print(teams.head())
+                qp.run()
                 hold_then_advance("Press enter to comeback to main menu...")
             case 2:
                 list_all_leagues()

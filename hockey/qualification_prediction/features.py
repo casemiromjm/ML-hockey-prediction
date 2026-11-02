@@ -3,6 +3,7 @@ import pandas as pd
 def add_features(nhl: pd.DataFrame,supporting_tables: dict[str, pd.DataFrame], start_year: int = 1991) -> pd.DataFrame:
     df = _add_team_lag_features(nhl)
     df = _add_roster_features(df, supporting_tables)
+    df = _add_coach_features(df, supporting_tables["coaches"])
 
     # filter to start_year (min_year in load + 1) to avoid having NaN features
     df = df[df["year"] >= start_year].reset_index(drop=True)
@@ -127,5 +128,45 @@ def _add_roster_features(nhl: pd.DataFrame, supporting_tables: dict[str, pd.Data
 
     df = df.merge(skater_team_feats, on=["year", "tmID"], how="left")
     df = df.merge(primary_goalie, on=["year", "tmID"], how="left")
+
+    return df
+
+def _add_coach_features(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
+    df = nhl.copy()
+
+    opening_coaches = (
+        coaches[coaches["stint"] == 1][["year", "tmID", "coachID"]]
+        # handle detroit case: 2 coaches at the same time
+        .drop_duplicates(subset=["year", "tmID"], keep="first")
+        .merge(df[["year", "tmID", "franchID", "prev_year"]], on=["year", "tmID"], how="inner")
+    )
+
+    coach_stats = (
+        coaches.groupby(["coachID", "year"], as_index=False)
+        .agg(
+            prev_g=("g", "sum"),
+            prev_w=("w", "sum"),
+        )
+        .rename(columns={"year": "prev_year"})
+    )
+    coach_stats["coach_prev_win_pct"] = coach_stats["prev_w"] / coach_stats["prev_g"].replace(0, pd.NA)
+
+    opening_coaches = opening_coaches.merge(coach_stats, on=["coachID", "prev_year"], how="left")
+    opening_coaches["is_rookie_coach"] = opening_coaches["prev_g"].isna().astype(int)
+
+    last_coaches = (
+        coaches.sort_values("stint")
+        .groupby(["year", "tmID"], as_index=False)["coachID"]
+        .last()
+        .merge(df[["year", "tmID", "franchID"]].drop_duplicates(), on=["year", "tmID"], how="inner")[["franchID", "year", "coachID"]]
+        .rename(columns={"year": "prev_year", "coachID": "prev_coachID"})
+    )
+
+    opening_coaches = opening_coaches.merge(last_coaches, on=["franchID", "prev_year"], how="left")
+    opening_coaches["is_new_coach"] = (opening_coaches["coachID"] != opening_coaches["prev_coachID"]).astype(int)
+
+    # usefult for skipping tmp cols
+    coach_cols = ["year", "tmID", "coach_prev_win_pct", "is_new_coach", "is_rookie_coach"]
+    df = df.merge(opening_coaches[coach_cols], on=["year", "tmID"], how="left")
 
     return df

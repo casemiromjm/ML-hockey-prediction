@@ -8,7 +8,7 @@ There is no need for an interactive interface, we can use only the CLI. For the 
 
 The final objective is to predict in the NHL league, not the other leagues. However, the other league's data can be useful for training/testing. The only problem is that the older leagues may have different formats and it bias (?) our model.
 
-For assignment `a`, the main focus is the _conference_ standings. The _league_ standing is just an a aggregation of the _conference_ results. The _division_
+For assignment `a`, the main focus is the _conference_ standings. The _league_ standing is just an a aggregation of the _conference_ results. The _division_ determine which teams goes to playoffs. There is no problem not worrying about Ties (pre 2005) and Shootouts (post 2005), because we rely on `pts_pct`.
 
 ## Data Understanding
 

@@ -1,18 +1,64 @@
-import pandas as pd
+import os
+import argparse
 
-def list_all_leagues() -> pd.DataFrame:
-    df = pd.read_csv("data/Teams.csv")
+from hockey import list_all_leagues, qualification_prediction as qp
+import hockey.constants as CONST
 
-    count: pd.Series = df["lgID"].value_counts()
-    prop: pd.Series = df["lgID"].value_counts(normalize=True)
+def main():
+    handle_cli_args()
 
-    new_df = pd.DataFrame({
-        "count": count,
-        "proportion": prop,
-    })
-    print(new_df)
+    while True:
+        clear_terminal()
 
-    return new_df
+        print("\n=== Hockey Prediction Tool ===")
+        print("1. Regular Season Prediction")
+        print("2. List all leagues")
+        print("0. Quit")
+
+        try:
+            opt = int(input("Your choice: ").strip())
+        except ValueError:
+            print("Invalid input. Please enter a number.")
+            continue
+
+        print()
+        match opt:
+            case 0:
+                print("Exiting...")
+                break
+            case 1:
+                qp.run()
+                hold_then_advance("Press enter to comeback to main menu...")
+            case 2:
+                list_all_leagues()
+                hold_then_advance("Press enter to comeback to main menu...")
+            case _:
+                print("Invalid choice. Try again!")
+
+def clear_terminal():
+    return os.system("cls") if os.name == "nt" else os.system("clear")
+
+def hold_then_advance(msg: str = "Press enter to continue...") -> None:
+    input(msg)
+
+def handle_cli_args():
+    args = _init_args()
+    _store_args(args)
+
+def _init_args():
+    parser = argparse.ArgumentParser(description="Hockey Prediction Model")
+
+    parser.add_argument("--test-season", "-ts", type=int, default=2009, help="The season the model will try to predict")
+
+    parser.add_argument("--no-retrain", action="store_true", help="If set, we use a stored version of the model. Otherwise, we retrain the model (safer and fairly fast)")
+
+    args = parser.parse_args()
+
+    return args
+
+def _store_args(args):
+    CONST.TEST_YEAR = args.test_season
+    CONST.NO_RETRAIN_MODEL = args.no_retrain
 
 if __name__ == "__main__":
-    list_all_leagues()
+    main()

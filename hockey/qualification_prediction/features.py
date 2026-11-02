@@ -5,6 +5,8 @@ def add_features(nhl: pd.DataFrame,supporting_tables: dict[str, pd.DataFrame], s
     df = _add_roster_features(df, supporting_tables)
     df = _add_coach_features(df, supporting_tables["coaches"])
 
+    # TODO: cache feature engineering to be faster
+
     # filter to start_year (min_year in load + 1) to avoid having NaN features
     df = df[df["year"] >= start_year].reset_index(drop=True)
 

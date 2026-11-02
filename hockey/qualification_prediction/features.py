@@ -1,7 +1,11 @@
 import pandas as pd
 
-def add_features(nhl: pd.DataFrame) -> pd.DataFrame:
+def add_features(nhl: pd.DataFrame,supporting_tables: dict[str, pd.DataFrame], start_year: int = 1991) -> pd.DataFrame:
     df = _add_team_lag_features(nhl)
+    df = _add_roster_features(df, supporting_tables)
+
+    # filter to start_year (min_year in load + 1) to avoid having NaN features
+    df = df[df["year"] >= start_year].reset_index(drop=True)
 
     return df
 
@@ -38,3 +42,90 @@ def _add_team_lag_features(nhl: pd.DataFrame) -> pd.DataFrame:
     merged["prev_luck"] = merged["prev_pts_pct"] - merged["prev_pythag_pct"]
 
     return merged
+
+def _add_roster_features(nhl: pd.DataFrame, supporting_tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """
+    Add the following features:
+        - roster_prev_pts: Total points scored in t - 1 by the players on season t's opening roster
+        - roster_prev_goals: Total goals scored in t - 1 by the players on season t's opening roster
+        - roster_top3_prev_pts: Combined t - 1 points of the roster's top 3 scorers (offensive star power)
+        - roster_prev_plus_minus: Combined t - 1 + / - of the opening roster
+        - roster_avg_age: Average age of the opening roster in season t
+        - roster_rookie_pct: Share of opening-roster players who played 0 NHL games in t - 1
+        - goalie_prev_sv_pct: Save percentage in t - 1 of the roster's #1 goalie (by minutes played)
+    """
+    df = nhl.copy()
+
+    scoring = supporting_tables["scoring"]
+    goalies = supporting_tables["goalies"]
+    master = supporting_tables["master"]
+
+    roster = (
+        scoring[scoring["stint"] == 1][["year", "tmID", "playerID"]]
+        .drop_duplicates()
+        .merge(df[["year", "tmID", "prev_year"]], on=["year", "tmID"], how="inner")
+    )
+
+    prev_skater_stats = (
+        scoring.groupby(["playerID", "year"], as_index=False)
+        .agg(
+            prev_gp=("GP", "sum"),
+            prev_g=("G", "sum"),
+            prev_pts=("Pts", "sum"),
+            prev_pm=("+/-", "sum"),
+        )
+        .rename(columns={"year": "prev_year"})
+    )
+
+    roster = roster.merge(prev_skater_stats, on=["playerID", "prev_year"], how="left")
+    roster = roster.merge(master[["playerID", "birthYear"]], on="playerID", how="left")
+
+    roster["age"] = roster["year"] - roster["birthYear"]
+    roster["is_rookie"] = roster["prev_gp"].isna().astype(int)
+    roster[["prev_gp", "prev_g", "prev_pts", "prev_pm"]] = roster[["prev_gp", "prev_g", "prev_pts", "prev_pm"]].fillna(0)
+
+    skater_team_feats = (
+        roster.groupby(["year", "tmID"], as_index=False)
+        .agg(
+            roster_prev_pts=("prev_pts", "sum"),
+            roster_prev_goals=("prev_g", "sum"),
+            # Star power: combined points of the top 3 scorers from prev_year
+            roster_top3_prev_pts=("prev_pts", lambda s: s.nlargest(3).sum()),
+            roster_prev_plus_minus=("prev_pm", "sum"),
+            roster_avg_age=("age", "mean"),
+            roster_rookie_pct=("is_rookie", "mean"),
+        )
+    )
+
+    goalie_roster = (
+        goalies[goalies["stint"] == 1][["year", "tmID", "playerID"]]
+        .drop_duplicates()
+        .merge(df[["year", "tmID", "prev_year"]], on=["year", "tmID"], how="inner")
+    )
+
+    prev_goalie_stats = (
+        goalies.groupby(["playerID", "year"], as_index=False)
+        .agg(
+            prev_min=("Min", "sum"),
+            prev_ga=("GA", "sum"),
+            prev_sa=("SA", "sum"),
+        )
+        .rename(columns={"year": "prev_year"})
+    )
+    prev_goalie_stats["prev_sv_pct"] = 1.0 - (prev_goalie_stats["prev_ga"] / prev_goalie_stats["prev_sa"].replace(0, pd.NA))
+
+    goalie_roster = goalie_roster.merge(
+        prev_goalie_stats, on=["playerID", "prev_year"], how="left"
+    )
+
+    primary_goalie = (
+        goalie_roster.sort_values("prev_min", ascending=False)
+        .groupby(["year", "tmID"], as_index=False)
+        .first()[["year", "tmID", "prev_sv_pct"]]
+        .rename(columns={"prev_sv_pct": "goalie_prev_sv_pct"})
+    )
+
+    df = df.merge(skater_team_feats, on=["year", "tmID"], how="left")
+    df = df.merge(primary_goalie, on=["year", "tmID"], how="left")
+
+    return df

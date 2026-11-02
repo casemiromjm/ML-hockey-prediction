@@ -9,7 +9,7 @@ The project uses [`uv`](https://docs.astral.sh/uv/) for managing dependencies. F
 ```sh
 uv sync             # this is not fully mandatory since the run command does that under the hood
 
-uv run main.py
+uv run main.py [--test-season TEST_SEASON]
 ```
 
 In case you don't have uv and want to old pip:
@@ -21,7 +21,7 @@ pip install -r requirements.txt
 
 source .venv/bin/activate
 
-python3 main.py
+python3 main.py [--test-season TEST_SEASON]
 ```
 
  ## Libraries

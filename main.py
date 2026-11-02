@@ -1,8 +1,13 @@
 import os
+import argparse
 
 from hockey import list_all_leagues, qualification_prediction as qp
+import hockey.constants as CONST
 
 def main():
+    args = _init_args()
+    CONST.TEST_YEAR = args.test_season
+
     while True:
         clear_terminal()
 
@@ -36,6 +41,14 @@ def clear_terminal():
 
 def hold_then_advance(msg: str = "Press enter to continue...") -> None:
     input(msg)
+
+def _init_args():
+    parser = argparse.ArgumentParser(description="Hockey Prediction Model")
+    parser.add_argument("--test-season", "-ts", type=int, default=2009, help="The season the model will try to predict")
+
+    args = parser.parse_args()
+
+    return args
 
 if __name__ == "__main__":
     main()

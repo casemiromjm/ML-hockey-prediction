@@ -74,6 +74,8 @@ def predict_season(
     # TODO: use joblib to avoid retraining the model
     model.fit(train[FEATURE_COLS], train["pts_pct"])
 
+    # if CONST.NO_RETRAIN_MODEL then get_joblib_model else retrain
+
     # predict points percentage for test season
     test["pred_pts_pct"] = model.predict(test[FEATURE_COLS])
 

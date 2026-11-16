@@ -4,7 +4,7 @@ import hockey.constants as CONST
 def run() -> None:
     print("Loading data...")
     # loading data from a year before the real start so we have lagged features
-    teams, supporting_tables = load.load()
+    teams, supporting_tables = load.load(CONST.REGULAR_SEASON_PREDICTION_START_YEAR - 1)
 
     print("Computing targets...")
     teams = features.add_targets(teams)

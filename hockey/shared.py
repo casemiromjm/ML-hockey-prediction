@@ -61,3 +61,53 @@ def add_standing_metrics(nhl: pd.DataFrame) -> pd.DataFrame:
     df["conf_rank"] = df.groupby(["year", "confID"]).cumcount() + 1
 
     return df
+
+def add_base_coach_features(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
+    df = _add_opening_coach(nhl, coaches)
+    df = _add_coach_prev_stats(df, coaches)
+    df = _add_is_new_coach(df, coaches)
+
+    return df
+
+def _add_opening_coach(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
+    opening_coaches = (
+        coaches[coaches["stint"] == 1][["year", "tmID", "coachID"]]
+        # handle detroit case: 2 coaches at the same time
+        .drop_duplicates(subset=["year", "tmID"], keep="first")
+    )
+
+    df = nhl.merge(opening_coaches, on=["year", "tmID"], how="left")
+
+    return df
+
+def _add_coach_prev_stats(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
+    coach_stats = (
+        coaches.groupby(["coachID", "year"], as_index=False)
+        .agg(
+            prev_g=("g", "sum"),
+            prev_w=("w", "sum"),
+        )
+        .rename(columns={"year": "prev_year"})
+    )
+    coach_stats["coach_prev_win_pct"] = coach_stats["prev_w"] / coach_stats["prev_g"].replace(0, pd.NA)
+
+    df = nhl.merge(coach_stats[["coachID", "prev_year", "prev_g", "coach_prev_win_pct"]], on=["coachID", "prev_year"], how="left")
+    df["is_rookie_coach"] = df["prev_g"].isna().astype(int)
+
+    return df.drop(columns=["prev_g"])
+
+def _add_is_new_coach(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
+    # compute the last coaches of the season
+    last_coaches = (
+        coaches.sort_values("stint")
+        .groupby(["year", "tmID"], as_index=False)["coachID"]
+        .last()
+        .merge(nhl[["year", "tmID", "franchID"]].drop_duplicates(), on=["year", "tmID"], how="inner")
+        [["franchID", "year", "coachID"]]
+        .rename(columns={"year": "prev_year", "coachID": "prev_coachID"})
+    )
+
+    df = nhl.merge(last_coaches, on=["franchID", "prev_year"], how="left")
+    df["is_new_coach"] = (df["coachID"] != df["prev_coachID"]).astype(int)
+
+    return df.drop(columns=["prev_coachID"])

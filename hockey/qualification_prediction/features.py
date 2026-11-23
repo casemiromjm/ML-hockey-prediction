@@ -1,26 +1,9 @@
 import pandas as pd
 
-from hockey.shared import load_nhl_teams
+from hockey.shared import load_nhl_teams, add_standing_metrics
 
 def add_targets(nhl: pd.DataFrame):
-    """Compute Task (a) targets: pts_pct, conf_rank, div_rank, qualified."""
-    df = nhl.copy()
-
-    df["pts_pct"] = df["Pts"] / (2 * df["G"])
-    df["goal_diff"] = df["GF"] - df["GA"]
-    df["qualified"] = df["playoff"].notna()
-
-    df["div_rank"] = df["rank"]
-
-    df = df.sort_values(
-        ["year", "confID", "Pts", "W", "goal_diff"],
-        # oldest entry first, then have the "standings" itself
-        ascending=[True, True, False, False, False]
-    ).reset_index(drop=True)
-    # standings for each conference
-    df["conf_rank"] = df.groupby(["year", "confID"]).cumcount() + 1
-
-    return df
+    return add_standing_metrics(nhl)
 
 def add_features(nhl: pd.DataFrame,supporting_tables: dict[str, pd.DataFrame], start_year: int = 1991) -> pd.DataFrame:
     df = _add_team_lag_features(nhl)

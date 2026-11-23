@@ -41,3 +41,23 @@ def load_supporting_tables(min_year: int, stats: list[str], include_master: bool
         )
 
     return tables
+
+def add_standing_metrics(nhl: pd.DataFrame) -> pd.DataFrame:
+    """Compute per-season standings metrics: pts_pct, goal_diff, qualified, div_rank, conf_rank"""
+    df = nhl.copy()
+
+    df["pts_pct"] = df["Pts"] / (2 * df["G"])
+    df["goal_diff"] = df["GF"] - df["GA"]
+    df["qualified"] = df["playoff"].notna()
+
+    df["div_rank"] = df["rank"]
+
+    df = df.sort_values(
+        ["year", "confID", "Pts", "W", "goal_diff"],
+        # oldest entry first, then have the "standings" itself
+        ascending=[True, True, False, False, False]
+    ).reset_index(drop=True)
+    # standings for each conference
+    df["conf_rank"] = df.groupby(["year", "confID"]).cumcount() + 1
+
+    return df

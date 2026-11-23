@@ -10,3 +10,6 @@ def run() -> None:
 
     print("Computing targets...")
     teams = prepare.add_targets(teams, supporting_tables["coaches"])
+
+    print("Attaching features...")
+    teams = prepare.add_features(teams, supporting_tables, CONST.COACH_CHANGE_START_YEAR)

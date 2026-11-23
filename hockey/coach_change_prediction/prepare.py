@@ -30,7 +30,7 @@ def _add_team_lag_features(nhl: pd.DataFrame):
     df["pp_pct"] = df["PPG"] / df["PPC"]
     # penalty kill efficiency
     df["pk_pct"] = 1.0 - (df["PKG"] / df["PKC"])
-    df["conf_size"] = df.groupby(["year", "confID"])["tmID"].count()
+    df["conf_size"] = df.groupby(["year", "confID"])["tmID"].transform("count")
     df["conf_rank_pct"] = df["conf_rank"] / df["conf_size"]
 
     # just a sanity check to avoid leaking data of the current season. we only need data from the previous season
@@ -44,6 +44,8 @@ def _add_team_lag_features(nhl: pd.DataFrame):
         "pythag_pct",
         "pp_pct",
         "pk_pct",
+        "conf_size",
+        "conf_rank_pct",
         "changed_coach"
     ]
     prev_stats = df[["franchID", "year"] + lag_cols].rename(

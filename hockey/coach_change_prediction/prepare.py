@@ -15,3 +15,11 @@ def add_targets(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
 def add_features(nhl: pd.DataFrame, supporting_tables, start_year):
     #TODO
     pass
+
+def _add_team_lag_features(nhl: pd.DataFrame):
+    #TODO
+    pass
+
+def _add_coach_features(nhl: pd.DataFrame, coaches: pd.DataFrame, awards_coaches: pd.DataFrame):
+    #TODO
+    pass

@@ -2,6 +2,7 @@ from . import load, features, predict
 import hockey.constants as CONST
 
 def run() -> None:
+    print("Running regular season prediction...")
     print("Loading data...")
     # loading data from a year before the real start so we have lagged features
     teams, supporting_tables = load.load(CONST.REGULAR_SEASON_PREDICTION_START_YEAR - 1)

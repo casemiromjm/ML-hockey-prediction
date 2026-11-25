@@ -1,6 +1,6 @@
 import pandas as pd
 
-from hockey.shared import add_standing_metrics
+from hockey.shared import add_standing_metrics, add_base_coach_features
 
 def add_targets(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
     df = add_standing_metrics(nhl)
@@ -14,6 +14,7 @@ def add_targets(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
 
 def add_features(nhl: pd.DataFrame, supporting_tables, start_year):
     df = _add_team_lag_features(nhl)
+    df = _add_coach_features(df, supporting_tables["coaches"], supporting_tables["awardscoaches"])
 
     df = df[df["year"] >= start_year].reset_index(drop=True)
 
@@ -61,5 +62,52 @@ def _add_team_lag_features(nhl: pd.DataFrame):
     return merged
 
 def _add_coach_features(nhl: pd.DataFrame, coaches: pd.DataFrame, awards_coaches: pd.DataFrame):
-    #TODO
-    pass
+    df = add_base_coach_features(nhl, coaches)
+    df = _add_coach_tenure(df)
+    df = _add_coach_career_win_pct(df, coaches)
+    df = _add_coach_awards(df, awards_coaches)
+
+    return df
+
+def _add_coach_tenure(nhl_coach: pd.DataFrame):
+    df = nhl_coach.sort_values(["franchID", "year"]).copy()
+
+    prev_coach = df.groupby("franchID")["coachID"].shift(1)
+
+    is_new_streak = df["coachID"] != prev_coach
+    streak_id = is_new_streak.cumsum()
+
+    df["coach_tenure"] = df.groupby(["franchID", streak_id]).cumcount()
+
+    return df
+
+def _add_coach_career_win_pct(nhl_coach: pd.DataFrame, coaches: pd.DataFrame):
+    career = (
+        coaches.groupby(["coachID", "year"], as_index=False)
+        .agg(g=("g", "sum"), w=("w", "sum"))
+        .sort_values(["coachID", "year"])
+    )
+
+    career["career_g"] = career.groupby(["coachID"])["g"].cumsum() - career["g"]
+    career["career_w"] = career.groupby(["coachID"])["w"].cumsum() - career["w"]
+
+    career["coach_career_win_pct"] = (
+        career["career_w"] / career["career_g"].astype(float)
+    )
+
+    return nhl_coach.merge(career[["coachID", "year", "coach_career_win_pct"]], on=["coachID", "year"], how="left")
+
+def _add_coach_awards(nhl_coach: pd.DataFrame, awards_coaches: pd.DataFrame):
+    df = awards_coaches[awards_coaches["award"] == "Jack Adams"]
+
+    awarded = (
+        df.groupby("coachID", as_index=False)
+        ["year"].min()
+        .rename(columns={"year": "first_awarded_year"})
+    )
+
+    df = nhl_coach.merge(awarded, on="coachID", how="left")
+    df["coach_prev_jack_adams"] = (df["first_awarded_year"] < df["year"]).astype(int)
+
+    df = df.drop(columns=["first_awarded_year"])
+    return df

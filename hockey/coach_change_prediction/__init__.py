@@ -1,4 +1,4 @@
-from . import load, prepare
+from . import load, prepare, predict
 
 import hockey.constants as CONST
 
@@ -12,7 +12,9 @@ def run() -> None:
     teams = prepare.add_targets(teams, supporting_tables["coaches"])
 
     print("Attaching features...")
-    teams = prepare.add_features(teams, supporting_tables, CONST.COACH_CHANGE_START_YEAR)
+    teams_with_features = prepare.add_features(teams, supporting_tables, CONST.COACH_CHANGE_START_YEAR)
 
     print("Predicting...")
-    print("TODO")
+    # print(predict._evaluate(teams_with_features, ))
+    # test_results = predict.predict_season(teams_with_features, test_year=CONST.TEST_YEAR)
+    # predict.display_results(test_results)

@@ -13,3 +13,6 @@ def run() -> None:
 
     print("Attaching features...")
     teams = prepare.add_features(teams, supporting_tables, CONST.COACH_CHANGE_START_YEAR)
+
+    print("Predicting...")
+    print("TODO")

@@ -16,5 +16,5 @@ def run() -> None:
 
     print("Predicting...")
     # print(predict._evaluate(teams_with_features, ))
-    # test_results = predict.predict_season(teams_with_features, test_year=CONST.TEST_YEAR)
-    # predict.display_results(test_results)
+    test_results = predict.predict_season(teams_with_features, test_year=CONST.TEST_YEAR)
+    predict.display_results(test_results)

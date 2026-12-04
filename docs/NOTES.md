@@ -50,7 +50,9 @@ prepare for possible changes in the coaching staff, both in its own team and in 
 - **BO2 – Coaching changes:** know in advance which teams are likely to replace their head coach
   during the season. This lets the front office prepare a succession plan if its own team is
   at risk and anticipate which coaches and staff may become available in the market.
-- **BO3:** task (c), to be announced by the lecturers.
+- **BO3 – Player discipline:** know in advance how many penalty minutes (PIM) each player on the
+  roster will accumulate during the regular season. This helps plan the penalty kill and line
+  deployment, and decide whether to keep or sign "enforcers".
 
 #### Business success criteria
 - **BO1:** the predicted standings are clearly better than the simple rule a manager would use
@@ -60,6 +62,8 @@ prepare for possible changes in the coaching staff, both in its own team and in 
   of flagged teams is short enough to act on. **Missing a change that happens is worse than a
   false alarm.** A false alarm only costs some preparation; a missed change leaves the front
   office without a plan.
+- **BO3:** the predicted PIM are clearly better than the simple rule "each player repeats last
+  season's PIM", and the players with the most PIM are identified.
 
 
 ### 1.2 Assess situation
@@ -90,7 +94,8 @@ The lecturer acted as the client. Questions sent by email and answers received (
 #### Requirements
 - (a) Predict the final regular season **conference ranking** of every team and derive playoff
   qualification (top 8 per conference); (b) predict the set of teams that will change head coach
-  **during** the season; (c) TBA.
+  **during** the season; (c) predict the regular season **penalty minutes (PIM)** of every player
+  on the opening roster, rookies and goalies included.
 - Only information available the day before the first game of the season may be used.
 - Temporal train / validation / test split; the target test season is a new season.
 - Deliverable: a presentation that also serves as the report (15 min, ≤ 40 slides including
@@ -103,6 +108,10 @@ The lecturer acted as the client. Questions sent by email and answers received (
   their statistics for the new season are not.
 - The target season has the same structure as 2009–10 (30 teams, 2 conferences, 6 divisions,
   82 games, top 8 per conference qualify).
+- Confirmed by the test season released by the lecturers (2010, `hockey_test_season/`): it only
+  has the rosters (player, team, position), the opening coach of each team, the team structure
+  and the profile of new players. There is no target for 2010, so it is used for the final
+  predictions, not for evaluation.
 
 #### Constraints
 - **No data leakage:** features for season *t* only use seasons ≤ *t−1*, plus the roster and
@@ -113,6 +122,8 @@ The lecturer acted as the client. Questions sent by email and answers received (
   - (b) NHL seasons **from 1979**: 30 seasons, 753 team-seasons, 147 coaching changes. The
     reasons for firing a coach do not depend much on league structure, and using 1995+ would leave
     only 76 positive cases.
+  - (c) NHL seasons **from 1995**, the same era as (a). The role of "enforcers" and the rules on
+    penalties changed over time, so older seasons may bias the model (to be confirmed in notebook 05).
 - Small dataset and imbalanced target in (b) (≈ 20% positives).
 
 #### Risks and contingencies
@@ -124,7 +135,7 @@ The lecturer acted as the client. Questions sent by email and answers received (
 | Overfitting (small data) | Simple / regularised models, temporal cross-validation, baselines |
 | Few positive cases in (b) | Class weights, resampling on training data only, threshold tuning |
 | Test season data late or in a different format | Pipeline parametrised by season; use 2009 as internal test |
-| Task (c) unknown | Modular pipeline; time reserved in week 7 |
+| Task (c): no history for rookies (~15% of the 2010 roster) | Use their `Master` profile (position, age, height, weight); evaluate rookies separately |
 
 #### Terminology
 - **Regular season / playoffs:** the 82-game phase vs. the elimination phase.
@@ -149,6 +160,11 @@ The lecturer acted as the client. Questions sent by email and answers received (
   whether it will have more than one head coach during the regular season (target:
   `max(stint) > 1` in `Coaches`). The model outputs a probability; the predicted set is the teams
   above a threshold tuned on the validation seasons.
+- **DMG3 (from BO3) – regression.** For every player on the opening roster of the target season,
+  predict their total regular season **PIM** (sum over all stints), using only information
+  available the day before the season: their NHL history up to the previous season (PIM, games
+  played, PIM per game, points, +/−), their `Master` profile (position, age, height, weight) and
+  their team in the new season. Rookies (~15% of the 2010 roster) only have the profile.
 
 #### Data mining success criteria
 - **DMG1:** main metric is the **Spearman rank correlation** between predicted and real conference
@@ -162,8 +178,14 @@ The lecturer acted as the client. Questions sent by email and answers received (
   positives): always predicting "no change" would give 81% accuracy.
   Baseline: "the 3 worst teams of each conference last season change coach" (seasons 1980–2009):
   precision 0.25, recall 0.29, F1 0.27, F2 0.28. Random guessing: F1 0.20.
+- **DMG3:** main metric is the **mean absolute error (MAE)** in penalty minutes: easy to explain
+  and robust to the few players with very high PIM (the distribution is very skewed: median 27,
+  max 372). We also report RMSE and the Spearman correlation (are players ordered correctly?).
+  Baseline: "each player repeats last season's PIM" (rookies get the median): MAE 17.5 in 2009 on
+  the players with a previous season; predicting the median for them gives MAE 25.1. The exact
+  values for all players are computed in notebook 05.
 - **Success** = beating the baseline on the validation and test seasons, with the difference
-  checked by a statistical test.
+  checked by a statistical test (for DMG3: Wilcoxon test on the paired absolute errors per player).
 
 
 ### 1.4 Produce project plan
@@ -218,7 +240,7 @@ tracked in the GitHub Project; decisions are logged in this file.
 ### 4.3 Build models
 #### (a) Ranking
 #### (b) Coach change
-#### (c) TBA
+#### (c) Penalty minutes
 ### 4.4 Assess models
 
 

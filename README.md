@@ -12,6 +12,9 @@ uv sync             # this is not fully mandatory since the run command does tha
 uv run main.py [--test-season TEST_SEASON] [--no-retrain]
 ```
 
+The penalty minutes (PIM) prediction also saves one row per player to `predictions/pim_<season>.csv`.
+Use `--test-season 2010` to predict the test season released by the lecturers (`hockey_test_season/`).
+
 In case you don't have uv and want to old pip:
 
 ```sh

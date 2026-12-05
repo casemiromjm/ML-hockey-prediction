@@ -181,9 +181,9 @@ The lecturer acted as the client. Questions sent by email and answers received (
 - **DMG3:** main metric is the **mean absolute error (MAE)** in penalty minutes: easy to explain
   and robust to the few players with very high PIM (the distribution is very skewed: median 27,
   max 372). We also report RMSE and the Spearman correlation (are players ordered correctly?).
-  Baseline: "each player repeats last season's PIM" (rookies get the median): MAE 17.5 in 2009 on
-  the players with a previous season; predicting the median for them gives MAE 25.1. The exact
-  values for all players are computed in notebook 05.
+  Baseline: "each player repeats last season's PIM" (rookies get the median): skater MAE 20.0 in
+  2009 and 21.5 on the validation seasons 2006–2008 (notebook 05, section 2); predicting the median
+  for everyone gives MAE 24.8 in 2009.
 - **Success** = beating the baseline on the validation and test seasons, with the difference
   checked by a statistical test (for DMG3: Wilcoxon test on the paired absolute errors per player).
 

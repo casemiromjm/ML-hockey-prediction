@@ -2,12 +2,13 @@ import os
 import argparse
 from collections.abc import Callable
 
-from hockey import list_all_leagues, qualification_prediction as qp, coach_change_prediction as cc
+from hockey import list_all_leagues, qualification_prediction as qp, coach_change_prediction as cc, pim_prediction as pim
 import hockey.constants as CONST
 
 MENU_ITEMS: list[tuple[str, Callable[[], object | None]]] = [
     ("Regular Season Prediction", qp.run),
     ("Coach Change Prediction", cc.run),
+    ("Penalty Minutes (PIM) Prediction", pim.run),
     ("List all leagues", list_all_leagues),
 ]
 

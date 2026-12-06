@@ -13,7 +13,16 @@ def run() -> None:
 
     print("Predicting...")
     test_results = predict.predict_season(players, test_year=CONST.TEST_YEAR)
-    predict.display_results(test_results)
 
-    path = predict.save_predictions(test_results)
-    print(f"\nPredictions saved to {path}")
+    if CONST.PIM_TEAM_FILTER:
+        filtered =  test_results[test_results["tmID"] == CONST.PIM_TEAM_FILTER]
+
+        if filtered.empty:
+            print(f"\nNo players found for team '{CONST.PIM_TEAM_FILTER}' in season {CONST.TEST_YEAR}.")
+            return
+
+        predict.display_results(filtered, top=len(filtered))
+    else:
+        predict.display_results(test_results)
+        path = predict.save_predictions(test_results)
+        print(f"\nPredictions saved to {path}")

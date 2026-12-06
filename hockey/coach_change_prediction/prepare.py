@@ -9,7 +9,10 @@ def add_targets(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
     changes["changed_coach"] = (changes["stint"] > 1).astype(int)
     changes = changes[["year", "tmID", "changed_coach"]]
 
-    return df.merge(changes, on=["year", "tmID"], how="left")
+    df = df.merge(changes, on=["year", "tmID"], how="left")
+    # Unplayed test seasons only have opening-day coaches (stint=1), so target is unknown
+    df.loc[df["Pts"].isna(), "changed_coach"] = float("nan")
+    return df
 
 
 def add_features(nhl: pd.DataFrame, supporting_tables, start_year):

@@ -99,7 +99,7 @@ The lecturer acted as the client. Questions sent by email and answers received (
 - Only information available the day before the first game of the season may be used.
 - Temporal train / validation / test split; the target test season is a new season.
 - Deliverable: a presentation that also serves as the report (15 min, ≤ 40 slides including
-  annexes), plus code and data to reproduce the results, on Moodle by **06/12/2026 22:36**
+  annexes), plus code and data to reproduce the results, on Moodle by **06/12/2026 23:59**
   (internal deadline 04/12).
 - Generative AI is allowed in the project, **with a mandatory usage declaration**.
 

@@ -96,10 +96,16 @@ def predict_season(
     return test
 
 def display_results(test: pd.DataFrame) -> None:
-    """Print benchmark comparison, combined NHL standings, and conference breakdowns."""
-    _print_benchmark(test)
-    _print_overall_standings(test)
-    _print_conference_standings(test)
+    """Print benchmark comparison (when real results exist), overall standings, and conference breakdowns."""
+    known = bool(test["pts_pct"].notna().all())
+    if known:
+        _print_benchmark(test)
+    else:
+        season = int(test["year"].iloc[0])
+        print(f"\nSeason {season} has not been played: no real standings to compare with.")
+
+    _print_overall_standings(test, known=known)
+    _print_conference_standings(test, known=known)
 
 def _format_rank_diff(diff_val: int) -> str:
     return f"{diff_val:>+2}" if diff_val != 0 else " ="
@@ -124,11 +130,29 @@ def _print_benchmark(test: pd.DataFrame) -> None:
     )
     print("=" * 62)
 
-def _print_overall_standings(test: pd.DataFrame) -> None:
+def _print_overall_standings(test: pd.DataFrame, known: bool = True) -> None:
     display_df = test.copy()
     display_df["pred_league_rank"] = (
         display_df["pred_pts_pct"].rank(ascending=False, method="min").astype(int)
     )
+    sorted_league = display_df.sort_values("pred_league_rank")
+    season = int(test["year"].iloc[0])
+
+    if not known:
+        print(f"\n{'=' * 56}")
+        print(f"  NHL PREDICTED OVERALL STANDINGS (Season {season})")
+        print(f"{'=' * 56}")
+        header = f"{'Pred':<5} {'Team':<6} {'Conf':<5} {'Div':<5} {'Pred Pts%':<11} {'Pred Playoff':<13}"
+        print(header)
+        print("-" * len(header))
+        for _, r in sorted_league.iterrows():
+            p_qual = "QUALIFIED" if r["pred_qualified"] else "out"
+            print(
+                f"{r['pred_league_rank']:>3}   {r['tmID']:^6} {r['confID']:^5} {r['divID']:^5} "
+                f"{r['pred_pts_pct']:^11.3f} {p_qual:<13}"
+            )
+        return
+
     display_df["true_league_rank"] = (
         display_df["pts_pct"].rank(ascending=False, method="min").astype(int)
     )
@@ -138,7 +162,7 @@ def _print_overall_standings(test: pd.DataFrame) -> None:
     sorted_league = display_df.sort_values("pred_league_rank")
 
     print(f"\n{'=' * 95}")
-    print(f"  NHL OVERALL STANDINGS & COMPARISON (Season {test['year'].iloc[0]})")
+    print(f"  NHL OVERALL STANDINGS & COMPARISON (Season {season})")
     print(f"{'=' * 95}")
     header = (
         f"{'Pred':<5} {'True':<5} {'Diff':<6} {'Team':<6} {'Conf':<5} {'Div':<5} "
@@ -160,12 +184,29 @@ def _print_overall_standings(test: pd.DataFrame) -> None:
             f"{p_qual:<13} {t_qual:<13} {match_str:^6}"
         )
 
-def _print_conference_standings(test: pd.DataFrame) -> None:
+def _print_conference_standings(test: pd.DataFrame, known: bool = True) -> None:
     for conf in sorted(test["confID"].unique()):
         conf_name = "Eastern Conference" if conf == "EC" else "Western Conference"
-        print(f"\n--- Standings Comparison: {conf_name} ---")
         conf_df = test[test["confID"] == conf].sort_values("pred_conf_rank")
 
+        if not known:
+            print(f"\n--- Predicted Standings: {conf_name} ---")
+            conf_header = (
+                f"{'Pred Rank':<10} {'Seed':<6} {'Team':<6} {'Div':<5} "
+                f"{'Pred Pts%':<11} {'Pred Playoff':<13}"
+            )
+            print(conf_header)
+            print("-" * len(conf_header))
+            for _, row in conf_df.iterrows():
+                p_str = "QUALIFIED" if row["pred_qualified"] else "out"
+                print(
+                    f"{row['pred_conf_rank']:<10} {int(row['playoff_seed']):<6} "
+                    f"{row['tmID']:<6} {row['divID']:<5} "
+                    f"{row['pred_pts_pct']:<11.3f} {p_str:<13}"
+                )
+            continue
+
+        print(f"\n--- Standings Comparison: {conf_name} ---")
         conf_header = (
             f"{'Pred Rank':<10} {'Team':<6} {'Div':<5} {'True Rank':<10} {'Rank Diff':<10} "
             f"{'Pred Pts%':<11} {'True Pts%':<11} {'Pred Playoff':<13} {'True Playoff':<13}"

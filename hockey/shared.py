@@ -46,9 +46,11 @@ def add_standing_metrics(nhl: pd.DataFrame) -> pd.DataFrame:
     """Compute per-season standings metrics: pts_pct, goal_diff, qualified, div_rank, conf_rank"""
     df = nhl.copy()
 
+    has_results = df["Pts"].notna()
+
     df["pts_pct"] = df["Pts"] / (2 * df["G"])
     df["goal_diff"] = df["GF"] - df["GA"]
-    df["qualified"] = df["playoff"].notna()
+    df["qualified"] = df["playoff"].notna().where(has_results, float("nan"))
 
     df["div_rank"] = df["rank"]
 
@@ -57,8 +59,10 @@ def add_standing_metrics(nhl: pd.DataFrame) -> pd.DataFrame:
         # oldest entry first, then have the "standings" itself
         ascending=[True, True, False, False, False]
     ).reset_index(drop=True)
-    # standings for each conference
-    df["conf_rank"] = df.groupby(["year", "confID"]).cumcount() + 1
+    # standings for each conference (NaN for unplayed test seasons)
+    df["conf_rank"] = (df.groupby(["year", "confID"]).cumcount() + 1).where(
+        df["Pts"].notna(), float("nan")
+    )
 
     return df
 
@@ -111,3 +115,59 @@ def _add_is_new_coach(nhl: pd.DataFrame, coaches: pd.DataFrame) -> pd.DataFrame:
     df["is_new_coach"] = (df["coachID"] != df["prev_coachID"]).astype(int)
 
     return df.drop(columns=["prev_coachID"])
+
+def append_test_season(
+    teams: pd.DataFrame,
+    supporting_tables: dict[str, pd.DataFrame],
+    test_year: int,
+) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
+    """
+    If test_year is not present in historical data/, append the unplayed season
+    from data/hockey_test_season/ (opening-day teams, rosters, goalies, coaches, master).
+    """
+    if test_year in set(teams["year"]):
+        return teams, supporting_tables
+
+    teams_path = CONSTANTS.TEST_SEASON_DIR / "Teams.csv"
+    if not teams_path.exists():
+        raise FileNotFoundError(
+            f"Season {test_year} not in {CONSTANTS.DATA_DIR} and {teams_path} not found"
+        )
+
+    test_teams = pd.read_csv(teams_path)
+    test_teams = test_teams[
+        (test_teams["lgID"] == CONSTANTS.LEAGUE) & (test_teams["year"] == test_year)
+    ].copy()
+    if test_teams.empty:
+        raise ValueError(f"Season {test_year} not found in {CONSTANTS.TEST_SEASON_DIR}")
+
+    test_teams["prev_year"] = int(teams["year"].max())
+    merged_teams = pd.concat([teams, test_teams], ignore_index=True)
+
+    updated_tables = dict(supporting_tables)
+    for key, filename in [
+        ("scoring", "Scoring.csv"),
+        ("goalies", "Goalies.csv"),
+        ("coaches", "Coaches.csv"),
+    ]:
+        path = CONSTANTS.TEST_SEASON_DIR / filename
+        if key in updated_tables and path.exists():
+            test_df = pd.read_csv(path, low_memory=False)
+            test_df = test_df[
+                (test_df["lgID"] == CONSTANTS.LEAGUE) & (test_df["year"] == test_year)
+            ].copy()
+            # test season files contain opening-day rosters/coaches only
+            test_df["stint"] = 1
+            updated_tables[key] = pd.concat(
+                [updated_tables[key], test_df], ignore_index=True
+            )
+
+    master_path = CONSTANTS.TEST_SEASON_DIR / "Master.csv"
+    if "master" in updated_tables and master_path.exists():
+        new_master = pd.read_csv(master_path, low_memory=False)
+        master = pd.concat([updated_tables["master"], new_master], ignore_index=True)
+        updated_tables["master"] = master[
+            master["playerID"].isna() | ~master["playerID"].duplicated(keep="last")
+        ]
+
+    return merged_teams, updated_tables

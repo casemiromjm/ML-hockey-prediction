@@ -1,6 +1,7 @@
 import pandas as pd
 
-from hockey.shared import load_nhl_teams, load_supporting_tables
+from hockey.shared import load_nhl_teams, load_supporting_tables, append_test_season
+from hockey import constants as CONSTANTS
 
 def load(min_year: int) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
     teams = load_nhl_teams(min_year=min_year)
@@ -10,4 +11,6 @@ def load(min_year: int) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
         include_master=False,
     )
 
-    return teams, supporting_tables
+    new_teams, new_sup = append_test_season(teams, supporting_tables, CONSTANTS.TEST_YEAR)
+
+    return new_teams, new_sup

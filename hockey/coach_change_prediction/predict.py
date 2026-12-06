@@ -67,7 +67,7 @@ def predict_season(df: pd.DataFrame, test_year: int = CONST.TEST_YEAR, k: int = 
     estimate each team's risk of changing coach in test_year and flag the k riskiest teams.
     Also computes the baseline for benchmark.
     """
-    train = df[df["year"] < test_year].copy()
+    train = df[(df["year"] < test_year) & df["changed_coach"].notna()].copy()
     test = df[df["year"] == test_year].copy()
 
     model = Pipeline([
@@ -84,10 +84,22 @@ def predict_season(df: pd.DataFrame, test_year: int = CONST.TEST_YEAR, k: int = 
     return test
 
 def display_results(test: pd.DataFrame) -> None:
-    """Print the benchmark comparison and the teams sorted by predicted risk."""
-    year = test["year"].iloc[0]
+    """Print the benchmark comparison (when real results exist) and the teams sorted by predicted risk."""
+    year = int(test["year"].iloc[0])
+    known = bool(test["changed_coach"].notna().all())
+
+    if known:
+        _print_benchmark(test, year)
+    else:
+        print(f"\nSeason {year} has not been played: no real coaching changes to compare with.")
+
+    _print_risk_ranking(test, year)
+
+
+def _print_benchmark(test: pd.DataFrame, year: int) -> None:
     model_metrics = _evaluate(test, "pred_change", "prob_change")
     baseline_metrics = _evaluate(test, "pred_baseline")
+    real_changes = int(test["changed_coach"].sum())
 
     print("\n" + "=" * 50)
     print(f"  COACH CHANGE BENCHMARK (Season {year})")
@@ -97,9 +109,11 @@ def display_results(test: pd.DataFrame) -> None:
     for metric in ["f2", "recall", "precision"]:
         print(f"{metric.upper():<20} | {baseline_metrics[metric]:<10.3f} | {model_metrics[metric]:<10.3f}")
     print(f"{'Teams flagged':<20} | {baseline_metrics['flagged']:<10} | {model_metrics['flagged']:<10}")
-    print(f"{'Real changes':<20} | {int(test['changed_coach'].sum()):<10} | {int(test['changed_coach'].sum()):<10}")
+    print(f"{'Real changes':<20} | {real_changes:<10} | {real_changes:<10}")
     print("=" * 50)
 
+
+def _print_risk_ranking(test: pd.DataFrame, year: int) -> None:
     print(f"\n--- Teams by predicted risk (Season {year}) ---")
     header = f"{'Rank':<5} {'Team':<6} {'Conf':<5} {'Risk':<7} {'Model':<7} {'Baseline':<9} {'Real':<8}"
     print(header)
@@ -109,7 +123,7 @@ def display_results(test: pd.DataFrame) -> None:
     for i, r in ranked.iterrows():
         model_str = "CHANGE" if r["pred_change"] else "-"
         base_str = "CHANGE" if r["pred_baseline"] else "-"
-        real_str = "CHANGED" if r["changed_coach"] else "-"
+        real_str = "?" if pd.isna(r["changed_coach"]) else ("CHANGED" if r["changed_coach"] else "-")
         print(
             f"{i + 1:<5} {r['tmID']:<6} {r['confID']:<5} {r['prob_change']:<7.0%} "
             f"{model_str:<7} {base_str:<9} {real_str:<8}"

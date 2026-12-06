@@ -3,10 +3,12 @@ from pathlib import Path
 # DIRS
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
+TEST_SEASON_DIR = DATA_DIR / "hockey_test_season"
+PREDICTIONS_DIR = DATA_DIR / "predictions"
 
 # General Constants
 LEAGUE = "NHL"
-TEST_YEAR = 2009
+TEST_YEAR = 2010
 
 # qualification_prediction constants
 REGULAR_SEASON_PREDICTION_START_YEAR = 1990
@@ -18,5 +20,3 @@ COACH_CHANGE_START_YEAR = 1979
 
 # pim constants
 PIM_START_YEAR = 1995
-TEST_SEASON_DIR = BASE_DIR / "hockey_test_season"
-PREDICTIONS_DIR = BASE_DIR / "predictions"

@@ -5,7 +5,7 @@ Load datasets for predicting the regular season qualification
 import pandas as pd
 
 import hockey.constants as CONSTANTS
-from hockey.shared import load_nhl_teams, load_supporting_tables
+from hockey.shared import load_nhl_teams, load_supporting_tables, append_test_season
 
 def load(min_year: int) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
     """
@@ -18,4 +18,6 @@ def load(min_year: int) -> tuple[pd.DataFrame, dict[str, pd.DataFrame]]:
         include_master=True,
     )
 
-    return teams, supporting_tables
+    new_teams, new_sup = append_test_season(teams, supporting_tables, CONSTANTS.TEST_YEAR)
+
+    return new_teams, new_sup

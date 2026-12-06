@@ -9,7 +9,7 @@
   count: "number",
 )
 
-#show heading.where(level: 1): none
+#show heading.where(level: 1): it => if repr(it.body).contains("Task") { it }
 #set figure(gap: 0.4em)
 #show figure.caption: set text(size: 0.7em, fill: luma(90))
 
@@ -127,21 +127,120 @@
     #set par(leading: 0.5em)
     - *Penalties are highly concentrated:* A small group of enforcers reaches 200–370 PIM, while league-wide penalties fell ~36% from 1995 to 2009. This supports using *MAE*, 1995+ scope and year trend.
     - *Goalies are separate:* Goalies rarely take penalties (median 2 min) → handle with a simple rule.
-    - *Role & size matter:* Heavy, low-scoring *wingers* fill the enforcer niche (top-left, e.g. Philadelphia's *Carcillo*), while start scorers generally receive fewer penalties. These relationships favours non-linear tree/boosting models.
+    - *Role & size matter:* Heavy, low-scoring *wingers* fill the enforcer niche (top-left, e.g. Philadelphia's *Carcillo*), while star scorers generally receive fewer penalties. These relationships favour non-linear tree/boosting models.
   ],
 )
 
-= The Predictive Data Mining Problem
-
 = Regular Season Prediction (Task a)
-
 == Problem Definition
+#grid(
+  columns: (1.45fr, 1fr),
+  gutter: 1.2em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.9em)
+      #set par(leading: 0.52em)
+      - *What we want to predict:* Before Game 1, forecast where each team will finish in its conference (1st to 15th) and which 8 teams per conference will make the playoffs.
+      - *Why predict points percentage instead of rank:* Points percentage (`Pts / 2G`) keeps track of how far apart teams actually are and works across seasons with different game counts. Ranking the predicted values afterwards avoids ties.
+      - *Playoff rule:* Following the NHL format, each division winner automatically gets a top-3 seed, and the next 5 best teams in the conference fill seeds 4 to 8.
+      - *Why this baseline:* Assume every team finishes where it finished last season (`Spearman 0.530`, error `3.21` spots, `69.2%` playoffs). Because team strength persists across seasons ($r = 0.62$) and this is the natural rule of thumb a GM uses without a model, any ML model must beat it to prove real value.
+    ]
+  ],
+  [
+    #rect(
+      width: 100%,
+      radius: 6pt,
+      inset: 10pt,
+      fill: luma(247),
+      stroke: 0.7pt + luma(210),
+    )[
+      #set text(size: 0.82em)
+      #set par(leading: 0.52em)
+      #align(center)[*Task (a) at a Glance*]
+      #v(0.4em)
+      *Problem type:* Regression → Ranking \
+      *Target:* Regular-season points % \
+      *Main metric:* *Spearman correlation* (order of teams) \
+      *Other metrics:* Rank MAE, Playoff Accuracy \
+      *Rule:* Only data from prior seasons + opening roster & coach
+    ]
+  ],
+)
 
 == Data Preparation
+#grid(
+  columns: (1.3fr, 1.05fr),
+  gutter: 1.1em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.86em)
+      #set par(leading: 0.5em)
+      - *19 pre-season features* built from three sources:
+        - *Team history (9):* last season's points %, a 3-year rolling average, goal difference, Pythagorean %, power play / penalty kill, luck and expansion flag.
+        - *Opening roster (7):* players' prior points, goals, top-3 scorers, `+/−`, average age, share of rookies and goalie save %.
+        - *Opening coach (3):* career win %, whether the coach is new to the team or a rookie.
+      - *Keeping data clean and leak-free:* Relocated teams are linked by franchise ID (`franchID`), the 2004 lockout skips back to 2003, and missing values/scaling are fit *only* on training seasons.
+      - *Choosing the right history (`1990–2009`, 522 rows):* Starting in `1990` instead of `1995` gave the model more examples without mixing outdated eras, lifting Spearman from `0.566` to `0.585` ($p = 0.020$).
+    ]
+  ],
+  [
+    #figure(
+      image("../figures/06_qualification_modeling/data_scope.png", width: 100%),
+      caption: [Rolling validation Spearman (2000–2008) for different training start years.],
+    )
+  ],
+)
 
 == Experimental Setup
+#grid(
+  columns: (1.2fr, 1.15fr),
+  gutter: 1.1em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.86em)
+      #set par(leading: 0.5em)
+      - *Time-aware testing:* Because we predict future seasons, we never shuffle years randomly. We train on `1990–2005`, tune on `2006–2008`, test once on `2009`, and run a *9-season rolling validation (`2000–2008`)* where each year is predicted only from earlier years.
+      - *Models compared:* We tuned 8 model families — Ridge, Lasso, BayesianRidge, k-NN, SVR, Random Forest, ExtraTrees and Gradient Boosting (plus plain linear regression).
+      - *Controlling overfitting:* With only ~400 training rows and correlated team stats, unregularised regression (`0.339` val) and complex models overfit badly (e.g., k-NN scored `0.999` on train vs. `0.492` on val). *Strong regularisation (`Ridge`)* kept the train–validation gap small (`0.128`) and was the only model to beat the baseline reliably.
+    ]
+  ],
+  [
+    #figure(
+      image("../figures/06_qualification_modeling/model_comparison_rolling.png", width: 100%),
+      caption: [Average Spearman correlation across 9 rolling seasons (2000–2008) for each tuned model vs. baseline.],
+    )
+  ],
+)
 
 == Results
+#grid(
+  columns: (1.05fr, 1fr),
+  gutter: 1.0em,
+  align: center + horizon,
+  [
+    #figure(
+      image("../figures/06_qualification_modeling/rolling_spearman.png", width: 95%),
+      caption: [Season-by-season Spearman correlation: Ridge vs. baseline (2000–2008).],
+    )
+  ],
+  [
+    #figure(
+      image("../figures/06_qualification_modeling/ridge_coefficients.png", width: 95%),
+      caption: [What `Ridge(alpha=500)` relies on most: multi-year strength, goal difference and roster depth.],
+    )
+  ],
+)
+#v(0.15em)
+#block[
+  #set text(size: 0.84em)
+  #set par(leading: 0.48em)
+  - *Consistent gain over 9 seasons (`2000–2008`):* `Ridge(alpha=500)` improves Spearman from `0.530` to *`0.585`* ($p = 0.020$), lowers average rank error from `3.21` to *`2.97`* spots, and reaches *`70.0%`* playoff accuracy.
+  - *Held-out `2009` test:* Beats the baseline across every metric — Spearman *`0.529` vs. `0.503`*, rank error *`3.33` vs. `3.47`*, and playoff accuracy *`60.0%` vs. `56.7%`*.
+  - *2010 projection (#link(<annex_e>)[_Annex E_]):* Predicts *WAS, PIT, BUF* as top East seeds and *SJS, DET, VAN* in the West, with Philadelphia (`PHI`) qualifying 7th in the East.
+]
 
 = Coach Change Prediction (Task b)
 
@@ -245,4 +344,42 @@
     )
   ],
   caption: [Summary of non-trivial Data Understanding discoveries mapped to Data Preparation and Modelling decisions.],
+)
+
+== Annex E — Task (a): 2010 Playoff Projections & Feature Importance <annex_e>
+#grid(
+  columns: (1.05fr, 1.1fr),
+  gutter: 1.0em,
+  align: (center + horizon, center + horizon),
+  [
+    #figure(
+      block[
+        #set text(size: 0.66em)
+        #set par(leading: 0.42em)
+        #table(
+          columns: (0.45fr, 0.9fr, 0.7fr, 0.9fr, 0.7fr),
+          align: center + horizon,
+          inset: (x: 4pt, y: 3pt),
+          stroke: 0.5pt + luma(200),
+          fill: (_, y) => if y == 0 { rgb("#003b71").lighten(88%) } else if y <= 3 { rgb("#ebf4ff") } else if calc.odd(y) { luma(248) },
+          [*Seed*], [*East*], [*Pts%*], [*West*], [*Pts%*],
+          [1], [*WAS* (SE)], [0.635], [*SJS* (PC)], [0.606],
+          [2], [*PIT* (AT)], [0.584], [*DET* (CE)], [0.598],
+          [3], [*BUF* (NE)], [0.579], [*VAN* (NW)], [0.585],
+          [4], [NJD (AT)], [0.564], [CHI (CE)], [0.584],
+          [5], [BOS (NE)], [0.552], [PHO (PC)], [0.565],
+          [6], [MTL (NE)], [0.551], [CAL (NW)], [0.557],
+          [7], [PHI (AT)], [0.538], [LAK (PC)], [0.549],
+          [8], [OTT (NE)], [0.535], [AND (PC)], [0.547],
+        )
+      ],
+      caption: [Predicted 2010 NHL playoff qualifiers by conference (seeds 1–3 highlighted: division winners).],
+    )
+  ],
+  [
+    #figure(
+      image("../figures/06_qualification_modeling/feature_importance.png", width: 100%),
+      caption: [Permutation importance on validation seasons (2006–2008) for Task (a) `Ridge(alpha=500)`.],
+    )
+  ],
 )

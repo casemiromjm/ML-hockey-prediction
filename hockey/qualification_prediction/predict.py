@@ -10,6 +10,7 @@ import hockey.constants as CONST
 FEATURE_COLS = [
     # team historical performance
     "prev_pts_pct",
+    "rolling3_pts_pct",
     "prev_conf_rank",
     "prev_goal_diff_per_g",
     "prev_pythag_pct",

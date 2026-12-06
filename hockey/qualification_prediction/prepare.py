@@ -49,6 +49,11 @@ def _add_team_lag_features(nhl: pd.DataFrame) -> pd.DataFrame:
     merged["is_expansion"] = merged["prev_pts_pct"].isna().astype(int)
     merged["prev_luck"] = merged["prev_pts_pct"] - merged["prev_pythag_pct"]
 
+    merged["rolling3_pts_pct"] = (
+        merged.groupby("franchID")["prev_pts_pct"]
+        .transform(lambda s: s.rolling(3, min_periods=1).mean())
+    )
+
     return merged
 
 def _add_roster_features(nhl: pd.DataFrame, supporting_tables: dict[str, pd.DataFrame]) -> pd.DataFrame:

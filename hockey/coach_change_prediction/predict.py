@@ -37,7 +37,7 @@ def _evaluate(df: pd.DataFrame, pred_col: str, prob_col: str | None = None, true
     recall = recall_score(y_true, y_pred, zero_division=0)
     precision = precision_score(y_true, y_pred, zero_division=0)
     f1 = f1_score(y_true, y_pred, zero_division=0)
-    pr_auc = average_precision_score(y_true, df[prob_col]) if prob_col is not None else None
+    pr_auc = average_precision_score(y_true, df[prob_col].fillna(0)) if prob_col is not None else None
     flagged = int(y_pred.sum())
 
     return {
@@ -98,7 +98,7 @@ def display_results(test: pd.DataFrame) -> None:
 
 def _print_benchmark(test: pd.DataFrame, year: int) -> None:
     model_metrics = _evaluate(test, "pred_change", "prob_change")
-    baseline_metrics = _evaluate(test, "pred_baseline")
+    baseline_metrics = _evaluate(test, "pred_baseline", "prev_conf_rank_pct")
     real_changes = int(test["changed_coach"].sum())
 
     print("\n" + "=" * 50)
@@ -106,8 +106,13 @@ def _print_benchmark(test: pd.DataFrame, year: int) -> None:
     print("=" * 50)
     print(f"{'Metric':<20} | {'Baseline':<10} | {'Model':<10}")
     print("-" * 50)
-    for metric in ["f2", "recall", "precision"]:
-        print(f"{metric.upper():<20} | {baseline_metrics[metric]:<10.3f} | {model_metrics[metric]:<10.3f}")
+    for key, label in [
+        ("f2", "F2"),
+        ("recall", "RECALL"),
+        ("precision", "PRECISION"),
+        ("pr_auc", "PR-AUC"),
+    ]:
+        print(f"{label:<20} | {baseline_metrics[key]:<10.3f} | {model_metrics[key]:<10.3f}")
     print(f"{'Teams flagged':<20} | {baseline_metrics['flagged']:<10} | {model_metrics['flagged']:<10}")
     print(f"{'Real changes':<20} | {real_changes:<10} | {real_changes:<10}")
     print("=" * 50)

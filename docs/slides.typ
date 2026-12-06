@@ -9,7 +9,7 @@
   count: "number",
 )
 
-#show heading.where(level: 1): it => if repr(it.body).contains("Task") { it }
+#show heading.where(level: 1): it => if repr(it.body).contains("Task") or repr(it.body).contains("Annexes") { it }
 #set figure(gap: 0.4em)
 #show figure.caption: set text(size: 0.7em, fill: luma(90))
 
@@ -485,12 +485,64 @@
 = Conclusions, Limitations & Future Work
 
 == Conclusions
+#figure(
+  block[
+    #set text(size: 0.72em)
+    #set par(leading: 0.44em)
+    #table(
+      columns: (1.05fr, 1.2fr, 1.45fr, 1.0fr),
+      align: left + horizon,
+      inset: (x: 5pt, y: 4pt),
+      stroke: 0.5pt + luma(200),
+      fill: (_, y) => if y == 0 { rgb("#003b71").lighten(88%) } else if calc.odd(y) { luma(248) },
+      [*Task*], [*Deployed Model*], [*Rolling CV vs. Baseline*], [*2009 Held-Out*],
+      [*(a) Standings*], [`Ridge(alpha=500)` + NHL div. seeding], [Spearman *0.585 vs. 0.530* ($p = 0.020$); MAE 2.97 vs. 3.21; 70% PO], [Spearman *0.529 vs. 0.503*; 60% PO],
+      [*(b) Coach Change*], [`LogisticRegression(C=0.01, balanced)` (top-6)], [PR-AUC *0.408 vs. 0.294* (16/19 seasons, $p = 0.005$); F2 0.323 vs. 0.270], [PR-AUC *0.148 vs. 0.097* (3-firing outlier)],
+      [*(c) Player PIM*], [`HistGradientBoosting(MAE)` + goalie rule], [Skater MAE *17.82 vs. 21.95* (10/10 seasons, $p = 0.002$)], [Skater MAE *15.09 vs. 20.01* (−25%); roster 13.99],
+    )
+  ],
+  caption: [Cross-task performance summary across walk-forward rolling validation and the untouched 2009 test season.],
+)
+#v(0.2em)
+#block[
+  #set text(size: 0.85em)
+  #set par(leading: 0.5em)
+  - *All three tasks significantly beat their domain baselines* while strictly respecting the day-before-Game-1 zero-leakage constraint.
+  - *Domain understanding drove the real gains:* Matching each model's complexity to the data — heavy linear regularisation on small team tables (Tasks a & b), non-linear MAE boosting + a separate goalie rule on larger skewed player tables (Task c) — mattered far more than throwing complex algorithms at raw features.
+]
 
 == Limitations
+#block[
+  #set text(size: 0.92em)
+  #set par(leading: 0.56em)
+  - *Unobservable in-season shocks:* Forecasting before Game 1 cannot anticipate mid-season injuries, unexpected trades, or sudden hot/cold streaks by a goaltender — all of which heavily influence final standings, games played (and therefore total PIM), and mid-season firings.
+  - *Small sample size in Task (b):* With only ~5–6 coaching changes per season (147 positives across 30 years), complex models easily overfit — limiting us to simple regularised models — and single-season scores are noisy (e.g., in `2009`, all 3 fired coaches had reached the playoffs the year before).
+  - *Imperfect target label in Task (b):* `Coaches.csv` records stint order but not *why* a coach changed, so defining the target as `max(stint) > 1` mixes actual firings with rare non-firing transitions such as resignations or temporary medical absences (e.g. Detroit's 1998 co-coaches while the head coach was away).
+  - *Limited rookie history:* Roughly 15% of each opening roster consists of NHL rookies, whose predictions rely purely on physical profile and position without junior/minor-league statistics.
+]
 
 == Future Work
+#block[
+  #set text(size: 0.92em)
+  #set par(leading: 0.56em)
+  - *Have a better UI for the client:* Replace the current CLI (`uv run main.py`) with an interactive dashboard where a front office can inspect team projections, risk alerts, and custom roster scenarios ("what-if" trades or signings).
+  - *Richer pre-season features:* Incorporate minor-league/junior stats for rookies, injury histories, salary-cap data, and advanced shot-quality metrics (e.g. Corsi/Fenwick, hockey specific metrics) to separate true team strength from shooting luck even further.
+  - *Expanded coaching scope:* Extend Task (b) to also predict *between-season* coaching changes and calibrate raw firing probabilities with confidence intervals rather than only top-6 risk rankings.
+  - *In-season updating:* Turn the static pre-season forecast into a live rolling predictor that updates playoff odds and coach-change risk week by week as real games are played.
+]
 
-- Have a better UI for the client
+== Generative AI Usage Declaration
+#block[
+  #set text(size: 0.9em)
+  #set par(leading: 0.54em)
+  - *Tools used:* Generative AI coding and writing assistants (Claude and Gemini) were used during development and slide preparation.
+  - *How it assisted:*
+    - Project management support (structuring issues and dividing workload).
+    - Code refactoring, debugging and modularising the shared Python package (`hockey/`) and CLI flags.
+    - Brainstorming and prototyping additional multivariate EDA statistical tests and visualisations.
+    - Refining slide layout, Typst formatting, and wording clarity.
+  - *Author ownership & verification:* All modelling decisions, feature definitions, temporal validation designs, and experimental interpretations were directed by the authors. Every generated script, notebook cell, statistical test, and reported number was executed and verified directly against the available dataset.
+]
 
 = Annexes
 

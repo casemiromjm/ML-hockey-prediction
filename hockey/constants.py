@@ -5,7 +5,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 
 # General Constants
-NO_RETRAIN_MODEL = False
 LEAGUE = "NHL"
 TEST_YEAR = 2009
 

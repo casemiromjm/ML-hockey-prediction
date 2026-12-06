@@ -9,6 +9,8 @@
 )
 
 #show heading.where(level: 1): none
+#set figure(gap: 0.4em)
+#show figure.caption: set text(size: 0.7em, fill: luma(90))
 
 = Domain Description
 == Modern NHL & Our Client
@@ -17,7 +19,7 @@
   gutter: 1.2em,
   align: (top, center + horizon),
   [
-    #set text(size: 0.86em)
+    #set text(size: 1em)
     #set par(leading: 0.55em)
     - *Scope:* Modern *NHL* (expanded to 30 teams by 2000; older leagues excluded; _32 teams / 4 divisions today_).
     - *Regular Season:* 82 games/team across 2 conferences and 6 divisions (5 teams each).
@@ -26,8 +28,11 @@
     - *Client & Constraint:* An NHL *front office* forecasting *the day before Game 1* — only prior seasons ($<= t-1$) plus opening-day rosters & coaches are known.
   ],
   [
-    #image("assets/nhl.webp", width: 38%)
-    #v(0.45em)
+    #figure(
+      image("assets/nhl.webp", width: 34%),
+      caption: [NHL official logo],
+    )
+    #v(0.35em)
     #rect(
       width: 100%,
       radius: 6pt,
@@ -35,7 +40,7 @@
       fill: luma(247),
       stroke: 0.7pt + luma(210),
     )[
-      #set text(size: 0.72em)
+      #set text(size: 0.75em)
       #align(center)[*2000–2010 NHL Structure (30 Teams)*]
       #v(0.35em)
       #grid(

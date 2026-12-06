@@ -67,7 +67,7 @@ def predict_season(
     model = Pipeline([
         ("imputer", SimpleImputer(strategy="median")),
         ("scaler", StandardScaler()),
-        ("regressor", Ridge(alpha=10.0)),
+        ("regressor", Ridge(alpha=CONST.RIDGE_ALPHA)),
     ])
 
     # use historical data to train

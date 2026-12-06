@@ -202,7 +202,7 @@
     #block[
       #set text(size: 0.86em)
       #set par(leading: 0.5em)
-      - *Time-aware testing:* Because we predict future seasons, we never shuffle years randomly. We train on `1990–2005`, tune on `2006–2008`, test once on `2009`, and run a *9-season rolling validation (`2000–2008`)* where each year is predicted only from earlier years.
+      - *Time-aware testing (no leakage):* Because we forecast future seasons, we never shuffle years randomly. We tune models on a fixed split (`1990–2005` train, `2006–2008` val, untouched `2009` test) and verify stability with *9-season walk-forward rolling validation (`2000–2008`)* — for each season $t$, a fresh model is trained *from scratch* using only earlier years ($< t$).
       - *Models compared:* We tuned 8 model families — Ridge, Lasso, BayesianRidge, k-NN, SVR, Random Forest, ExtraTrees and Gradient Boosting (plus plain linear regression).
       - *Controlling overfitting:* With only ~400 training rows and correlated team stats, unregularised regression (`0.339` val) and complex models overfit badly (e.g., k-NN scored `0.999` on train vs. `0.492` on val). *Strong regularisation (`Ridge`)* kept the train–validation gap small (`0.128`) and was the only model to beat the baseline reliably.
     ]
@@ -245,12 +245,122 @@
 = Coach Change Prediction (Task b)
 
 == Problem Definition
+#grid(
+  columns: (1.45fr, 1fr),
+  gutter: 1.2em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.88em)
+      #set par(leading: 0.5em)
+      - *What we want to predict:* Before the season begins, flag which teams are most likely to replace their head coach *during* the regular season (`max(stint) > 1`).
+      - *Imbalanced problem:* Only about *19.5%* of team-seasons involve a mid-season firing (~5–6 teams per year), so accuracy is misleading (always predicting "no change" already scores 81%).
+      - *Asymmetric cost:* Missing an upcoming firing hurts a front office more than preparing for a false alarm, so we prioritise *F2* (weighs recall higher than precision) and *PR-AUC* (overall ranking quality).
+      - *Why this baseline:* Flag the *bottom 3 teams per conference* from last season (6 teams/year). It reflects the natural assumption that the worst teams fire their coach, while keeping a realistic shortlist — unlike "flag everyone", which scores high F2 (`0.52`) but is useless in practice.
+    ]
+  ],
+  [
+    #rect(
+      width: 100%,
+      radius: 6pt,
+      inset: 10pt,
+      fill: luma(247),
+      stroke: 0.7pt + luma(210),
+    )[
+      #set text(size: 0.82em)
+      #set par(leading: 0.52em)
+      #align(center)[*Task (b) at a Glance*]
+      #v(0.4em)
+      *Problem type:* Imbalanced binary classification \
+      *Target:* `max(stint) > 1` (~19.5% positive) \
+      *Main metrics:* *F2* & *PR-AUC* \
+      *Decision rule:* Flag the *top 6* highest-risk teams \
+      *Data scope:* NHL `1979–2009` (753 rows, 147 changes)
+    ]
+  ],
+)
 
 == Data Preparation
+#grid(
+  columns: (1.35fr, 1fr),
+  gutter: 1.1em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.86em)
+      #set par(leading: 0.5em)
+      - *Why use `1979–2009` (753 rows, 147 changes):* Unlike standings, the reasons to fire a coach did not shift across eras (chi-square $p = 0.69$). Starting in 1979 nearly doubles positive examples compared to `1995+` (76 changes), and rolling tests confirmed identical performance (`PR-AUC 0.398 vs. 0.394`).
+      - *17 pre-season features* combining team results with *coach context* (guided by EDA): opening coach's career win %, tenure, whether he is newly hired or a rookie, past Jack Adams award, and whether the team changed coach last year.
+      - *Cleaning & ablations (`04_data_preparation`):* Relocations linked by `franchID`; Detroit's 1998 co-coaches deduplicated; median imputation and keeping all features matched or beat iterative imputation and 9 feature-selection variants.
+    ]
+  ],
+  [
+    #rect(
+      width: 100%,
+      radius: 6pt,
+      inset: 10pt,
+      fill: luma(247),
+      stroke: 0.7pt + luma(210),
+    )[
+      #set text(size: 0.8em)
+      #set par(leading: 0.5em)
+      #align(center)[*Handling Class Imbalance & Leakage*]
+      #v(0.4em)
+      • *Class weighting:* `class_weight="balanced"` during training so rare firings are not ignored. \
+      • *Fair shortlist:* Instead of tuning a fragile probability cutoff, both model and baseline flag the *top 6* teams per season. \
+      • *Zero leakage:* Only prior seasons ($<= t-1$) and the opening-day coach (`stint = 1`) are used; scaling and imputation are fit inside each training fold.
+    ]
+  ],
+)
 
 == Experimental Setup
+#grid(
+  columns: (1.2fr, 1.15fr),
+  gutter: 1.1em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.86em)
+      #set par(leading: 0.5em)
+      - *Time-aware evaluation (no leakage):* We tune on a fixed temporal split (`1979–2005` train, `2006–2008` val, untouched `2009` test). Because 1–3 seasons have very few firings, we also run *19-season walk-forward rolling validation (`1990–2009`, 91 changes)* — for each year $t$, a fresh model is trained *from scratch* using only earlier seasons ($< t$).
+      - *Models compared:* Logistic Regression, Decision Tree, k-NN and Random Forest — tuned on validation PR-AUC (`LogReg C = 0.01`, shallow trees `max_depth = 3, min_samples_leaf = 20`).
+      - *Overfitting analysis:* As shown on the right, deeper trees memorise the training seasons while validation PR-AUC falls. With only ~128 positive cases, heavily regularised *Logistic Regression (`C = 0.01`)* generalises best and stays fully interpretable.
+    ]
+  ],
+  [
+    #figure(
+      image("../figures/02_coach_change_modeling/coach_overfitting_tree_depth.png", width: 100%),
+      caption: [Train vs. validation PR-AUC by decision tree depth — deeper trees quickly overfit the small positive class.],
+    )
+  ],
+)
 
 == Results
+#grid(
+  columns: (1.1fr, 1fr),
+  gutter: 1.0em,
+  align: center + horizon,
+  [
+    #figure(
+      image("../figures/02_coach_change_modeling/coach_hits_per_season.png", width: 96%),
+      caption: [Season-by-season coach changes caught (top-6 shortlist): Logistic Regression vs. baseline (1990–2009).],
+    )
+  ],
+  [
+    #figure(
+      image("../figures/02_coach_change_modeling/coach_coefficients.png", width: 96%),
+      caption: [White-box `LogisticRegression(C=0.01)` coefficients — matching our EDA honeymoon and reputation findings.],
+    )
+  ],
+)
+#v(0.15em)
+#block[
+  #set text(size: 0.83em)
+  #set par(leading: 0.46em)
+  - *19-season rolling CV (`1990–2009`):* Catches *`32/91`* changes vs. `26/91` for the baseline, raises *F2* from `0.270` to *`0.323`*, and lifts *PR-AUC* from `0.294` to *`0.408`* — winning *16 of 19 seasons* (Wilcoxon $p = 0.005$).
+  - *Honest look at `2009` (outlier):* Only 3 teams fired their coach (`PHI`, `STL`, `CBS`) and all 3 were playoff teams the year before; neither model nor baseline hit them in the top 6 (`PR-AUC 0.148 vs. 0.097`), highlighting why multi-season testing is essential.
+  - *2010 top-6 highest-risk teams:* *NYI (63%), TOR (61%), AND (59%), NAS (58%), FLO (57%) and CAR (57%)*.
+]
 
 = PIM Prediction (Task c)
 

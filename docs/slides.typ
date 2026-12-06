@@ -202,7 +202,7 @@
     #block[
       #set text(size: 0.86em)
       #set par(leading: 0.5em)
-      - *Time-aware testing (no leakage):* Because we forecast future seasons, we never shuffle years randomly. We tune models on a fixed split (`1990–2005` train, `2006–2008` val, untouched `2009` test) and verify stability with *9-season walk-forward rolling validation (`2000–2008`)* — for each season $t$, a fresh model is trained *from scratch* using only earlier years ($< t$).
+      - *Time-aware testing (no leakage):* Because we forecast future seasons, we never shuffle years randomly. We tune models on a fixed split (`1990–2005` train, `2006–2008` val, untouched `2009` test) and verify stability with *8-season walk-forward rolling validation (`2000–2008`, excluding the 2004 lockout)* — for each season $t$, a fresh model is trained *from scratch* using only earlier years ($< t$).
       - *Models compared:* We tuned 8 model families — Ridge, Lasso, BayesianRidge, k-NN, SVR, Random Forest, ExtraTrees and Gradient Boosting (plus plain linear regression).
       - *Controlling overfitting:* With only ~400 training rows and correlated team stats, unregularised regression (`0.339` val) and complex models overfit badly (e.g., k-NN scored `0.999` on train vs. `0.492` on val). *Strong regularisation (`Ridge`)* kept the train–validation gap small (`0.128`) and was the only model to beat the baseline reliably.
     ]
@@ -210,7 +210,7 @@
   [
     #figure(
       image("../figures/06_qualification_modeling/model_comparison_rolling.png", width: 100%),
-      caption: [Average Spearman correlation across 9 rolling seasons (2000–2008) for each tuned model vs. baseline.],
+      caption: [Average Spearman correlation across 8 rolling seasons (2000–2008) for each tuned model vs. baseline.],
     )
   ],
 )
@@ -237,7 +237,7 @@
 #block[
   #set text(size: 0.84em)
   #set par(leading: 0.48em)
-  - *Consistent gain over 9 seasons (`2000–2008`):* `Ridge(alpha=500)` improves Spearman from `0.530` to *`0.585`* ($p = 0.020$), lowers average rank error from `3.21` to *`2.97`* spots, and reaches *`70.0%`* playoff accuracy.
+  - *Consistent gain over 8 seasons (`2000–2008`):* `Ridge(alpha=500)` improves Spearman from `0.530` to *`0.585`* ($p = 0.020$), lowers average rank error from `3.21` to *`2.97`* spots, and reaches *`70.0%`* playoff accuracy.
   - *Held-out `2009` test:* Beats the baseline across every metric — Spearman *`0.529` vs. `0.503`*, rank error *`3.33` vs. `3.47`*, and playoff accuracy *`60.0%` vs. `56.7%`*.
   - *2010 projection (#link(<annex_e>)[_Annex E_]):* Predicts *WAS, PIT, BUF* as top East seeds and *SJS, DET, VAN* in the West, with Philadelphia (`PHI`) qualifying 7th in the East.
 ]
@@ -365,12 +365,122 @@
 = PIM Prediction (Task c)
 
 == Problem Definition
+#grid(
+  columns: (1.45fr, 1fr),
+  gutter: 1.2em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.88em)
+      #set par(leading: 0.5em)
+      - *What we want to predict:* Before Game 1, estimate each player's total regular-season *penalty minutes (PIM)* across all stints — including rookies and goalies. For 2010, our demo highlights all *28 players* starting with the *Philadelphia Flyers (`PHI`)*.
+      - *Why MAE is the main metric:* PIM is heavily right-skewed (most skaters have 20–50 minutes while a few enforcers exceed 200–370). *MAE* measures average error in minutes without letting a handful of extreme enforcers dominate the score.
+      - *Why this baseline:* Predict that each player *repeats last season's PIM* (and rookies receive the training median). Because individual discipline is strongly persistent from year to year, repeating last season (`MAE 20.01` in 2009) is much stronger than a simple league median (`24.85`) and sets a realistic bar to beat.
+    ]
+  ],
+  [
+    #rect(
+      width: 100%,
+      radius: 6pt,
+      inset: 10pt,
+      fill: luma(247),
+      stroke: 0.7pt + luma(210),
+    )[
+      #set text(size: 0.82em)
+      #set par(leading: 0.52em)
+      #align(center)[*Task (c) at a Glance*]
+      #v(0.4em)
+      *Problem type:* Skewed regression \
+      *Target:* Regular-season total `PIM` \
+      *Main metric:* *MAE* (minutes) \
+      *Other metrics:* RMSE, Spearman $rho$ \
+      *Data scope:* NHL `1995–2009` (13,092 player-seasons)
+    ]
+  ],
+)
 
 == Data Preparation
+#grid(
+  columns: (1.35fr, 1fr),
+  gutter: 1.1em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.86em)
+      #set par(leading: 0.5em)
+      - *Player-season table:* Traded players appear in multiple stints in `Scoring`, so we sum stats per `(player, season)` while keeping their opening-day team and cleaned primary position (`L, R, D, C, G`).
+      - *Separating goalies from skaters:* Goalies rarely take penalties (median `2` min, 1,198 goalie-seasons). Using a simple dedicated goalie rule (`MAE 2.36` in 2009) keeps the skater model focused without adding noise.
+      - *Pre-season features (skaters):* Prior 2 seasons' PIM, games played, `PIM/GP`, scoring rate and `+/−`; career games and `PIM/GP`; physical profile (`age`, `weight`, `height`, `position`); team's prior penalty rate; `year` (to capture the downward league trend); plus rookie and missed-season flags.
+      - *Post-processing:* Predictions are clipped at `>= 0` so no player ever gets negative penalty minutes.
+    ]
+  ],
+  [
+    #rect(
+      width: 100%,
+      radius: 6pt,
+      inset: 10pt,
+      fill: luma(247),
+      stroke: 0.7pt + luma(210),
+    )[
+      #set text(size: 0.8em)
+      #set par(leading: 0.5em)
+      #align(center)[*Handling Rookies & Era Drift*]
+      #v(0.4em)
+      • *Rookies (~15% of each roster):* Have no NHL history — their missing lag stats are structural, not errors. The model predicts them from position, age, weight and height. \
+      • *Modern scope (`1995+`):* Older high-penalty eras overestimate modern PIM; `1995+` matches recent play and achieves the best 2009 test MAE (`15.09`). \
+      • *Zero leakage:* Features use only seasons $<= t-1$ plus the opening-day roster.
+    ]
+  ],
+)
 
 == Experimental Setup
+#grid(
+  columns: (1.2fr, 1.15fr),
+  gutter: 1.1em,
+  align: (top, center + horizon),
+  [
+    #block[
+      #set text(size: 0.86em)
+      #set par(leading: 0.5em)
+      - *Time-aware evaluation (no leakage):* Tune on a fixed split (`1995–2005` train: 8,411 skaters; `2006–2008` val: 2,603; untouched `2009` test: 880) and verify consistency with *10-season walk-forward rolling validation (`1999–2009`)* — retraining a fresh model from scratch on seasons $< t$ for each year $t$.
+      - *Models & target transforms:* Compared 5 families — Ridge, k-NN, Decision Tree, Random Forest and Histogram Gradient Boosting — on both raw `PIM` and `log(1 + PIM)`.
+      - *Key modelling win & overfitting control:* Training *HistGradientBoosting* directly with *absolute-error (`MAE`) loss* aligned training with our evaluation metric and dropped validation MAE from `17.50` to `16.80`. As shown on the right, limiting leaf complexity (`max_leaf_nodes = 15`) and iterations prevents memorising training seasons.
+    ]
+  ],
+  [
+    #figure(
+      image("../figures/05_pim_modeling/pim_overfitting_iterations.png", width: 100%),
+      caption: [Train vs. validation MAE across boosting iterations — too many trees overfit while validation error flattens.],
+    )
+  ],
+)
 
 == Results
+#grid(
+  columns: (1.15fr, 1fr),
+  gutter: 1.0em,
+  align: center + horizon,
+  [
+    #figure(
+      image("../figures/05_pim_modeling/pim_rolling_mae.png", width: 96%),
+      caption: [Season-by-season skater MAE (1999–2009): Gradient Boosting beats the baseline in all 10 seasons.],
+    )
+  ],
+  [
+    #figure(
+      image("../figures/05_pim_modeling/pim_permutation_importance.png", width: 92%),
+      caption: [Top permutation importances — prior PIM, career penalty rate, games played, age, scoring rate and weight.],
+    )
+  ],
+)
+#v(0.15em)
+#block[
+  #set text(size: 0.83em)
+  #set par(leading: 0.46em)
+  - *10-season rolling CV (`1999–2009`):* Beats the baseline in *10 of 10 seasons* — mean skater MAE *`17.82` vs. `21.95`* ($p = 0.0020$; closer on 60% of 8,765 skater-seasons, $p = 3.9 times 10^(-132)$).
+  - *Held-out `2009` test:* Cuts skater MAE by *25%* (*`15.09` vs. `20.01`*, Spearman `0.744 vs. 0.573`) and whole-roster MAE from `18.48` to *`13.99`* (biggest gains on rookies `24.6 → 9.1` and heavy enforcers `43.1 → 33.1`).
+  - *2010 Philadelphia Flyers (`PHI`, #link(<annex_f>)[_Annex F_]):* 28 players (5 rookies, 3 goalies), led by *Daniel Carcillo (178)*, *Scott Hartnell (125)* and *Jody Shelley (93)* (`1,093` total team PIM).
+]
 
 = Conclusions, Limitations & Future Work
 
@@ -490,6 +600,69 @@
     #figure(
       image("../figures/06_qualification_modeling/feature_importance.png", width: 100%),
       caption: [Permutation importance on validation seasons (2006–2008) for Task (a) `Ridge(alpha=500)`.],
+    )
+  ],
+)
+
+== Annex F — Task (c): 2010 Philadelphia Flyers (PHI) Predictions <annex_f>
+#grid(
+  columns: (1.25fr, 1fr),
+  gutter: 1.0em,
+  align: (center + horizon, center + horizon),
+  [
+    #figure(
+      block[
+        #set text(size: 0.58em)
+        #set par(leading: 0.38em)
+        #table(
+          columns: (0.3fr, 1.3fr, 0.35fr, 0.45fr, 0.3fr, 1.3fr, 0.35fr, 0.45fr),
+          align: (center, left, center, right, center, left, center, right),
+          inset: (x: 3pt, y: 2.2pt),
+          stroke: 0.4pt + luma(200),
+          fill: (_, y) => if y == 0 { rgb("#003b71").lighten(88%) } else if calc.odd(y) { luma(248) },
+          [*\#*], [*Player (1–14)*], [*Pos*], [*PIM*], [*\#*], [*Player (15–28)*], [*Pos*], [*PIM*],
+          [1], [*Daniel Carcillo*], [L], [178], [15], [Oskars Bartulis], [D], [25],
+          [2], [*Scott Hartnell*], [R], [125], [16], [Claude Giroux], [R], [25],
+          [3], [*Jody Shelley*], [L], [93], [17], [Matt Carle], [D], [21],
+          [4], [Matt Walker], [D], [70], [18], [Blair Betts], [C], [15],
+          [5], [Chris Pronger], [D], [65], [19], [Nikolai Zherdev], [R], [12],
+          [6], [Mike Richards], [C], [61], [20], [Andreas Nodl], [R], [8],
+          [7], [Braydon Coburn], [D], [60], [21], [Ville Leino], [L], [7],
+          [8], [Sean O'Donnell], [D], [53], [22], [Ben Holmstrom _(R)_], [C], [3],
+          [9], [Jeff Carter], [C], [49], [23], [Erik Gustafsson _(R)_], [D], [3],
+          [10], [Darroll Powe], [C], [46], [24], [Eric Wellwood _(R)_], [L], [3],
+          [11], [Danny Briere], [C], [45], [25], [Zac Rinaldo _(R)_], [C], [2],
+          [12], [Andrej Meszaros], [D], [43], [26], [Sergei Bobrovsky _(R)_], [G], [2],
+          [13], [Kimmo Timonen], [D], [41], [27], [Brian Boucher], [G], [2],
+          [14], [J. Van Riemsdyk], [L], [33], [28], [Michael Leighton], [G], [2],
+        )
+      ],
+      caption: [All 28 players starting 2010 with Philadelphia (`PHI`, `--demo`): `1,093` predicted team PIM; _(R)_ = rookie.],
+    )
+  ],
+  [
+    #figure(
+      image("../figures/05_pim_modeling/pim_ridge_coefficients.png", width: 100%),
+      caption: [White-box Ridge coefficients for Task (c), confirming the same key drivers as Gradient Boosting.],
+    )
+  ],
+)
+
+== Annex G — Confusion Matrices: Tasks (a) & (b) <annex_g>
+#grid(
+  columns: (1fr, 1fr),
+  gutter: 1.0em,
+  align: center + horizon,
+  [
+    #figure(
+      image("../figures/06_qualification_modeling/confusion_matrix_playoffs.png", width: 100%),
+      caption: [Task (a) playoff qualification confusion matrices on 8 rolling seasons (2000–2008) and held-out 2009.],
+    )
+  ],
+  [
+    #figure(
+      image("../figures/02_coach_change_modeling/confusion_matrix_coach_change.png", width: 100%),
+      caption: [Task (b) coach-change confusion matrices across 19 rolling seasons (1990–2009): Logistic Regression vs. baseline.],
     )
   ],
 )

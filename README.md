@@ -1,6 +1,6 @@
 # Hockey Prediction Tool
 
-Pre-season NHL forecasting tool developed for the **Machine Learning (2026/27) @ FEUP** course following the **CRISP-DM** methodology. All forecasts are produced strictly the day before Game 1 of a target season (using only prior seasons plus opening-day rosters and coaches, with zero data leakage).
+Pre-season NHL forecasting tool developed for the Machine Learning (2026/27) @ FEUP course following the CRISP-DM methodology. All forecasts are produced strictly the day before Game 1 of a target season (using only prior seasons plus opening-day rosters and coaches, with zero data leakage).
 
 ## Features
 

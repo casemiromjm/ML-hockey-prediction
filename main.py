@@ -54,7 +54,7 @@ def handle_cli_args():
 def _init_args():
     parser = argparse.ArgumentParser(description="Hockey Prediction Model")
 
-    parser.add_argument("--test-season", "-ts", type=int, default=2009, help="The season the model will try to predict")
+    parser.add_argument("--test-season", "-ts", type=int, default=2010, help="The season the model will try to predict")
     parser.add_argument("--team", "-t", type=str.upper, default=None, help="Filter PIM predictions to a single team and skip saving CSV")
     parser.add_argument("--demo", "-d", action="store_true", help="Demo mode: shortcut for --team PHI")
 

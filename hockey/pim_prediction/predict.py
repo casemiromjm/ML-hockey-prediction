@@ -114,27 +114,34 @@ def _print_benchmark(test: pd.DataFrame, year: int) -> None:
     print("Baseline: each player repeats last season's PIM.")
 
 def _print_summary(test: pd.DataFrame) -> None:
+    single_team = test["tmID"].nunique() == 1
+    pim_label = "predicted team PIM" if single_team else "predicted PIM per team"
     print(f"\n--- {len(test)} players | rookies: {int(test['is_rookie'].sum())} | "
-          f"predicted PIM per team: {test.groupby('tmID')['pred_PIM'].sum().mean():.0f} ---")
+          f"{pim_label}: {test.groupby('tmID')['pred_PIM'].sum().mean():.0f} ---")
 
 def _print_top_players(test: pd.DataFrame, year: int, top: int) -> None:
-    print(f"\n--- Top {top} players by predicted PIM (Season {year}) ---")
-    header = f"{'Rank':<5} {'Player':<12} {'Team':<5} {'Pos':<4} {'Last season':<12} {'Predicted':<10} {'Real':<6}"
+    if test["tmID"].nunique() == 1 and top >= len(test):
+        team = test["tmID"].iloc[0]
+        print(f"\n--- All {len(test)} players starting with {team} by predicted PIM (Season {year}) ---")
+    else:
+        print(f"\n--- Top {top} players by predicted PIM (Season {year}) ---")
+    header = f"{'Rank':<5} {'PlayerID':<12} {'Name':<22} {'Team':<5} {'Pos':<4} {'Last season':<12} {'Predicted':<10} {'Real':<6}"
     print(header)
     print("-" * len(header))
     ranked = test.sort_values("pred_PIM", ascending=False).head(top).reset_index(drop=True)
     for i, r in ranked.iterrows():
+        name = r["playerName"] if pd.notna(r.get("playerName")) and r["playerName"] else "-"
         last = "rookie" if r["is_rookie"] else ("-" if pd.isna(r["prev_PIM"]) else f"{r['prev_PIM']:.0f}")
         real = "?" if pd.isna(r["PIM"]) else f"{r['PIM']:.0f}"
-        print(f"{i + 1:<5} {r['playerID']:<12} {r['tmID']:<5} {r['pos']:<4} {last:<12} {r['pred_PIM']:<10.0f} {real:<6}")
+        print(f"{i + 1:<5} {r['playerID']:<12} {name:<22} {r['tmID']:<5} {r['pos']:<4} {last:<12} {r['pred_PIM']:<10.0f} {real:<6}")
 
 def save_predictions(test: pd.DataFrame) -> str:
-    """Save one row per player with the predicted PIM to predictions/pim_<year>.csv."""
+    """Save one row per player with the predicted PIM to data/predictions/pim_<year>.csv."""
     year = int(test["year"].iloc[0])
     CONST.PREDICTIONS_DIR.mkdir(parents=True, exist_ok=True)
     path = CONST.PREDICTIONS_DIR / f"pim_{year}.csv"
 
-    out = test[["playerID", "year", "tmID", "pos", "pred_PIM", "pred_baseline", "PIM"]].rename(
+    out = test[["playerID", "playerName", "year", "tmID", "pos", "pred_PIM", "pred_baseline", "PIM"]].rename(
         columns={"pred_PIM": "predicted_PIM", "pred_baseline": "baseline_PIM", "PIM": "real_PIM"}
     )
     out["predicted_PIM"] = out["predicted_PIM"].round(1)

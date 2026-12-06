@@ -97,15 +97,21 @@ def predict_season(
 
 def display_results(test: pd.DataFrame) -> None:
     """Print benchmark comparison, combined NHL standings, and conference breakdowns."""
-    # TODO: make this function more modular (divide in sub functions)
+    _print_benchmark(test)
+    _print_overall_standings(test)
+    _print_conference_standings(test)
 
+def _format_rank_diff(diff_val: int) -> str:
+    return f"{diff_val:>+2}" if diff_val != 0 else " ="
+
+def _print_benchmark(test: pd.DataFrame) -> None:
     baseline_metrics = evaluate(test, "base_conf_rank", "base_qualified")
     model_metrics = evaluate(test, "pred_conf_rank", "pred_qualified")
 
     print("\n" + "=" * 62)
     print(f"  MODEL BENCHMARK RESULTS (Season {test['year'].iloc[0]})")
     print("=" * 62)
-    print(f"{'Metric':<30} | {'Baseline':<12} | {'Prototype':<12}")
+    print(f"{'Metric':<30} | {'Baseline':<12} | {'Model':<12}")
     print("-" * 62)
     print(
         f"{'Spearman Correlation (rho)':<30} | {baseline_metrics['spearman']:<12.3f} | {model_metrics['spearman']:<12.3f}"
@@ -118,7 +124,7 @@ def display_results(test: pd.DataFrame) -> None:
     )
     print("=" * 62)
 
-    # Compute League-wide standings (1 to 30)
+def _print_overall_standings(test: pd.DataFrame) -> None:
     display_df = test.copy()
     display_df["pred_league_rank"] = (
         display_df["pred_pts_pct"].rank(ascending=False, method="min").astype(int)
@@ -131,7 +137,6 @@ def display_results(test: pd.DataFrame) -> None:
     )
     sorted_league = display_df.sort_values("pred_league_rank")
 
-    # Combined NHL Standings & Comparison
     print(f"\n{'=' * 95}")
     print(f"  NHL OVERALL STANDINGS & COMPARISON (Season {test['year'].iloc[0]})")
     print(f"{'=' * 95}")
@@ -143,8 +148,7 @@ def display_results(test: pd.DataFrame) -> None:
     print("-" * len(header))
 
     for _, r in sorted_league.iterrows():
-        diff_val = r["rank_diff"]
-        diff_str = f"{diff_val:>+2}" if diff_val != 0 else " ="
+        diff_str = _format_rank_diff(int(r["rank_diff"]))
         p_qual = "QUALIFIED" if r["pred_qualified"] else "out"
         t_qual = "QUALIFIED" if r["qualified"] else "out"
         match_str = "YES" if r["pred_qualified"] == r["qualified"] else "NO"
@@ -156,7 +160,7 @@ def display_results(test: pd.DataFrame) -> None:
             f"{p_qual:<13} {t_qual:<13} {match_str:^6}"
         )
 
-    # Conference Standings Comparison
+def _print_conference_standings(test: pd.DataFrame) -> None:
     for conf in sorted(test["confID"].unique()):
         conf_name = "Eastern Conference" if conf == "EC" else "Western Conference"
         print(f"\n--- Standings Comparison: {conf_name} ---")
@@ -170,8 +174,7 @@ def display_results(test: pd.DataFrame) -> None:
         print("-" * len(conf_header))
 
         for _, row in conf_df.iterrows():
-            c_diff = row["conf_rank"] - row["pred_conf_rank"]
-            c_diff_str = f"{c_diff:>+2}" if c_diff != 0 else " ="
+            c_diff_str = _format_rank_diff(int(row["conf_rank"] - row["pred_conf_rank"]))
             p_str = "QUALIFIED" if row["pred_qualified"] else "out"
             t_str = "QUALIFIED" if row["qualified"] else "out"
             print(
@@ -180,7 +183,6 @@ def display_results(test: pd.DataFrame) -> None:
                 f"{row['pred_pts_pct']:<11.3f} {row['pts_pct']:<11.3f} "
                 f"{p_str:<13} {t_str:<13}"
             )
-
 
 def assign_playoff_seeds(
         df: pd.DataFrame, pts_col: str = "pred_pts_pct"

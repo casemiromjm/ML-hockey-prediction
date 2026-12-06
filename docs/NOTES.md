@@ -219,9 +219,30 @@ tracked in the GitHub Project; decisions are logged in this file.
 ## 2. Data Understanding
 
 ### 2.1 Collect initial data
+- Source tables used from `data/` (NHL only, `1979–2009`, plus unplayed `2010` test season in `data/hockey_test_season/`): `Teams`, `Coaches`, `AwardsCoaches`, `Scoring`, `Goalies`, `Master`, and `TeamsPost` (for playoff verification).
+- Historical scope analysis (`notebooks/01_league_structure.ipynb`): 5 leagues exist in the raw CSVs, only NHL reaches 2009; `2004` is missing (lockout); conference-based playoff qualification (top 8 per conference, EC/WC) starts in `1993` (first full 82-game season: `1995`); ties disappear and shootouts start in `2005`; OTL starts in `1999`.
+
 ### 2.2 Describe data
-### 2.3 Explore data
+- `Teams`: 753 NHL team-seasons (`1979–2009`), key `(year, tmID)`, tracked longitudinally across relocations via `franchID`.
+- `Coaches`: 948 team-stint rows (`1979–2009`), key `(coachID, year, tmID, stint)`; `max(stint) > 1` defines mid-season coaching change (~19.5% positive rate).
+- `Scoring` / `Goalies`: multi-stint player-season tables (players traded mid-season have multiple rows; aggregated by `(playerID, year)` for Task c). `Master` stores static player bio (`birthYear`, `height`, `weight`, `pos`).
+
+### 2.3 Explore data (Key Non-Trivial Knowledge Extracted)
+Full univariate, bivariate, and 3+D multivariate analyses live in `notebooks/03_data_understanding.ipynb` (Tasks a, b) and `notebooks/05_pim_modeling.ipynb` Section 0.1 (Task c):
+1. **Era variance dominates team-quality variance:** PCA biplot of 5 team stats shows **PC1 (57%)** tracks the scoring era (`ρ = −0.75` with `year`, `−0.16` with `pts_pct`), while **PC2 (21%)** tracks team quality (`ρ = +0.83` with `pts_pct`). Points % also rose from `0.500` (ties era) to `0.558` (OTL + shootouts; Kruskal-Wallis *p* < 10⁻³). *Decision:* normalise stats within season and restrict Task (a) to modern seasons.
+2. **Collinearity, special teams & Pythagorean luck (Task a):** `goal_diff_per_g`, `gf_per_g`, `ga_per_g` have `VIF = ∞` and `pythag_pct` has `VIF = 36.2` (dropping to `≤ 2.19` after pruning). Controlling for within-season `goal_diff_per_g`, raw special teams (`PP% +0.51`, `PK% +0.55`) collapse to partial `ρ ≈ 0` (*p* > 0.60). Teams "lucky" above Pythagorean expectation regress next season (`partial ρ = −0.113, p = 0.0024`), and `prev_pythag_z` (0.585) predicts next season slightly better than `prev_pts_z` (0.576). *Decision:* include goal-based strength features, smooth with `rolling3_pts_pct`, prune collinear ratios, and apply strong L2 regularisation (`Ridge(alpha=500)`).
+3. **Two paths to the playoffs (unsupervised team archetypes):** Within-season K-Means (*k* = 3, zero target info) reveals *Offensive Powerhouses* (96% PO, 10% coach firing), *Defensive / Disciplined Contenders* (74% PO despite below-average scoring `GF −0.32σ`, 14% firing), and *Defensive Strugglers* (24% PO, **34% firing** — `3.5×` powerhouse rate; Kruskal *p* = 8.5×10⁻⁸⁵, Chi² *p* < 10⁻⁶⁰). Modest Silhouette (`0.21`) confirms a continuum → continuous regression (`pts_pct`) over hard clustering.
+4. **Coach context & "new-coach honeymoon" interaction (Task b):** In 2D, last season's record looked weakly linked to coach changes (25% bottom vs. 17% top). In a 7-predictor multivariate logistic regression (`LR = 33.91, p = 1.8×10⁻⁵`), raw standings drop out (*p* = 0.44) while four coach-context features stay significant (`prev_changed_coach` OR `0.52`, `has_jack_adams` OR `0.54`, `coach_prior_win_pct` OR `0.78`/SD, `is_new_coach` OR `0.49`). A significant **`prev_pts_pct_z × is_new_coach` interaction (*p* = 0.012)** explains why: returning coaches on bottom-third teams face **31%** firing risk vs. **14%** for new hires (Fisher *p* = 0.005), whereas new hires on top-third contenders get **no honeymoon (20.5%)**. *Decision:* engineer strictly pre-season coach-context features alongside team performance.
+5. **Enforcer niche & downward PIM drift (Task c):** League PIM fell from `1.37` (late 1980s) → `1.04` (1995) → `0.66` (2009); Kruskal-Wallis across positions *H* = 1959, Mann-Whitney pre vs. post lockout *p* = 4.6×10⁻⁴. Body weight drives `PIM/GP` strongly on **Left Wing (+0.49)**, **Defence (+0.39)** and **Right Wing (+0.34)**, but weakly at **Centre (+0.18)**. Strikingly, `Pts/GP` correlates *negatively* with `PIM/GP` for wingers/D (`−0.29` to `−0.20`, reflecting heavyweight enforcers) yet *positively* for centres (`+0.05`, *p* = 0.022). *Decision:* separate goalies from skaters, keep `1995+` scope with `year` trend, combine `pos` + `weight` + `prev_Pts_per_gp` in non-linear models, and use **MAE** as primary metric.
+
 ### 2.4 Verify data quality
+Six dimensions audited in `notebooks/03_data_understanding.ipynb` Section 2:
+- **Completeness:** Missing `T`, `OTL`, `playoff` in `Teams` are 100% **structural** (rule eras / non-qualification) → fill `T`/`OTL` with 0, treat empty `playoff` as 0.
+- **Uniqueness:** 0 duplicate keys across all tables; **DET 1998** has two `stint = 1` co-coaches for 5 games → deduplicated deterministically in `hockey/shared.py` and noted as a known target limitation (`max(stint) > 1` is not a true firing).
+- **Consistency:** `W + L + T + OTL == G` holds in 100% of rows; coach games equal team games in 99.87% (only DET 1998 co-coaches).
+- **Validity:** All `pts_pct` in `[0.144, 0.800]`, 0 negative counts, 0 cases of `PPG > PPC`, 0 missing `birthYear` for NHL skaters in `Scoring`.
+- **Accuracy (cross-table):** Since 2005, `GF − ∑player G == SoW` in **100%** of team-seasons (`Teams` goals include shootout wins); `Teams.playoff` matches `TeamsPost` 100%.
+- **Timeliness / coverage:** Continuous NHL coverage `1979–2009` except the `2004–05` lockout → mapped via previous *available* season.
 
 
 ## 3. Data Preparation
@@ -259,3 +280,11 @@ tracked in the GitHub Project; decisions are logged in this file.
 
 
 ## Decision log
+
+| Phase | Decision | Rationale / Evidence |
+|---|---|---|
+| BU / DU | Track teams longitudinally via `franchID` and map "previous season" to previous *available* season | Handles franchise relocations (`QUE→COL`, `WIN→PHO`, `HAR→CAR`, `ANA→AND`) and the `2004–05` NHL lockout gap |
+| DU → Modeling (a) | Revised Task (a) training scope from initial `1995+` to **`1990+`** | Rolling temporal CV (`2000–2008`, `06_qualification_modeling.ipynb`) showed `1990+` raised Mean Spearman to `0.585` vs. `0.530` baseline (Wilcoxon *p* = 0.020) without pre-1990 era degradation |
+| DP → Modeling (a) | Added `rolling3_pts_pct`, pruned multi-collinear `rolling3_pythag_pct` / `rolling3_gd_per_g`, deployed **`Ridge(alpha=500)`** + NHL division-winner playoff seeding | `VIF = ∞ / 36.2` and regression to the mean (`slope = 0.60`, Pythagorean luck partial ρ = −0.11); division-winner seeding enforces NHL seeds 1–3 + wildcards 4–8 (`06_qualification_modeling.ipynb`) |
+| DP → Modeling (b) | Kept `1979+` scope (`753` team-seasons, `147` firings), engineered pre-season coach-context features, deployed **`LogisticRegression(C=0.01, class_weight="balanced")`** with `TOP_K = 6` | Era chi-square *p* = 0.689 (`01`); multivariate logistic regression (`LR p = 1.8×10⁻⁵`) & honeymoon interaction (*p* = 0.012) show coach context dominates standings; beats baseline on 16/19 rolling seasons (`PR-AUC 0.408 vs. 0.294`, Wilcoxon *p* = 0.005) |
+| DP → Modeling (c) | Kept `1995+` scope, separated goalies from skaters, deployed **`GradientBoosting`** (skaters) + goalie median/last-season rule + `np.clip(..., 0, None)`, added `--demo` (`PHI`) CLI filter | Downward PIM drift (`1.04 → 0.66`), Position × Weight × Scoring interaction (`05` Sec. 0.1); reduces 2009 skater MAE `20.01 → 15.09` and whole-roster MAE `18.48 → 13.99`; `--demo` displays Philadelphia Flyers cleanly without overwriting full-league CSV |

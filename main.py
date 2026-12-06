@@ -56,15 +56,12 @@ def _init_args():
 
     parser.add_argument("--test-season", "-ts", type=int, default=2009, help="The season the model will try to predict")
 
-    parser.add_argument("--no-retrain", action="store_true", help="If set, we use a stored version of the model. Otherwise, we retrain the model (safer and fairly fast)")
-
     args = parser.parse_args()
 
     return args
 
 def _store_args(args):
     CONST.TEST_YEAR = args.test_season
-    CONST.NO_RETRAIN_MODEL = args.no_retrain
 
 if __name__ == "__main__":
     main()

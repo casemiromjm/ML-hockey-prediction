@@ -90,16 +90,19 @@ def _add_history(df: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
 
 def _add_profile(df: pd.DataFrame, master: pd.DataFrame) -> pd.DataFrame:
     prof = (
-        master[["playerID", "birthYear", "height", "weight"]]
+        master[["playerID", "firstName", "lastName", "birthYear", "height", "weight"]]
         .dropna(subset=["playerID"])
         .drop_duplicates("playerID", keep="last")
     )
     df = df.merge(prof, on="playerID", how="left")
+    df["playerName"] = (
+        df["firstName"].fillna("") + " " + df["lastName"].fillna("")
+    ).str.strip()
     df["age"] = df["year"] - df["birthYear"]
     for pos in ["C", "L", "R", "D"]:
         df[f"pos_{pos}"] = (df["pos"] == pos).astype(int)
 
-    return df.drop(columns=["birthYear"])
+    return df.drop(columns=["firstName", "lastName", "birthYear"])
 
 
 def _add_context(df: pd.DataFrame, players: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:

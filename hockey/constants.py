@@ -9,6 +9,7 @@ PREDICTIONS_DIR = DATA_DIR / "predictions"
 # General Constants
 LEAGUE = "NHL"
 TEST_YEAR = 2010
+DEMO_MODE = False
 
 # qualification_prediction constants
 REGULAR_SEASON_PREDICTION_START_YEAR = 1990
@@ -20,3 +21,4 @@ COACH_CHANGE_START_YEAR = 1979
 
 # pim constants
 PIM_START_YEAR = 1995
+PIM_TEAM_FILTER: str | None = None
